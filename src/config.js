@@ -65,5 +65,7 @@ PS.PAL = [
   { accent: PS.C.blueLt, fluidHi: PS.C.liftTop, danger: PS.C.red },
 ];
 
+// Things with no side (like button doors) exist on both sides.
+PS.onSide = (obj, layer) => obj.layer === undefined || obj.layer === layer;
 PS.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 PS.overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;

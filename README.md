@@ -24,6 +24,7 @@ are tapped directly. Touch mode turns on automatically; force it with `?touch=1`
 
 **Colour key:** grey blocks are on both sides, amber blocks only on the amber side, blue
 blocks only on the blue side. Blocks from the other side are drawn as dotted outlines.
+Doors opened by buttons or targets are neutral steel: they exist on both sides.
 
 ## Project layout
 | File | Purpose |
@@ -36,7 +37,7 @@ blocks only on the blue side. Blocks from the other side are drawn as dotted out
 | `src/entities.js` | Player and crates: shifting, carrying, throwing, membranes, fluids |
 | `src/render.js` | Retro pixel art at 480×270, scaled crisply to the screen with an HD light layer on top; speaker portraits |
 | `src/game.js` | States, dialogue boxes, HUD, menus, main loop |
-| `src/levels.js` | The 11 rooms as ASCII maps, plus the story text and endings |
+| `src/levels.js` | The 16 rooms (Act 1: 1–11, Act 2: 12–16) as ASCII maps, plus the story text and endings |
 | `tools/sim.js` | Headless harness that runs the real game code in Node |
 | `tools/solutions.js` | Scripted playthroughs proving every room is solvable |
 | `tools/check-layout.js` | Lint: markers never cover anything; signs and logs stand on ground and are passed on the route |

@@ -132,7 +132,7 @@ L({
 L({
   title: 'HEAVY LIFTING',
   intro: [
-    { who: 'ECHO', text: "There's a button on my side and a door on hers. Silly, right? You'll need something heavy." },
+    { who: 'ECHO', text: "That door opens with a button, and the button is on my side. You'll need something heavy to keep it down." },
     { who: 'VESTA', text: 'A box stays on whichever side you leave it. Use that.' },
     { who: 'REN', text: 'Where is everyone? The crew?' },
     { who: 'ECHO', text: "Oh, they all left! They're totally fine. Don't worry about them." },
@@ -143,12 +143,12 @@ L({
     U: { t: 'sign', text: "BUTTONS stay down while something heavy sits on them, but only things on the button's own side count. The wire shows which door it opens." },
     c: { t: 'crate', layer: P },
     p: { t: 'plate', layer: E, id: 'p1' },
-    D: { t: 'door', layer: P, open: 'p1' },
+    D: { t: 'door', open: 'p1' },
   },
   labels: [
     { x: 4, y: 13, text: 'BOX', from: 'u' },
     { x: 12, y: 13, text: 'BUTTON', from: 'u', layer: E },
-    { x: 16, y: 12, text: 'DOOR', from: 'l', layer: P },
+    { x: 16, y: 12, text: 'DOOR', from: 'l' },
   ],
   map: [
     '##############################',
@@ -185,7 +185,7 @@ L({
     W: { t: 'term', who: 'CREW', text: "Seven of us got into the sleep pods before the doors sealed. If anyone finds this, wake us up when it's safe. - Asha" },
     c: { t: 'crate', layer: P },
     p: { t: 'plate', layer: E, id: 'p1' },
-    D: { t: 'door', layer: P, open: 'p1' },
+    D: { t: 'door', open: 'p1' },
   },
   labels: [
     { x: 14, y: 10, text: 'MEMBRANE', from: 'u' },
@@ -263,7 +263,7 @@ L({
     U: { t: 'term', who: 'DIRECTOR', text: 'Project Meridian was meant to put a ship in two places at once, then keep the better copy. We tested it on the whole station. I signed off on it.' },
     c: { t: 'crate', layer: P },
     p: { t: 'plate', layer: P, id: 'p1', under: '~' },
-    D: { t: 'door', layer: P, open: 'p1' },
+    D: { t: 'door', open: 'p1' },
   },
   labels: [
     { x: 10, y: 9, text: 'WATER', text2: 'COOLANT', from: 'u' },
@@ -339,7 +339,7 @@ L({
     W: { t: 'term', who: 'VESTA', text: "If Ren keeps switching, I won't be here at the end. So I'm writing the truth down: the crew are alive, on my side. The copy has no one in it." },
     L: { t: 'emitter', dir: 'r' },
     R: { t: 'receptor', layer: P, id: 'r1' },
-    D: { t: 'door', layer: P, open: '!r1' },
+    D: { t: 'door', open: '!r1' },
     c: { t: 'crate', layer: P },
   },
   labels: [
@@ -379,7 +379,7 @@ L({
     c: { t: 'crate', layer: P },
     p: { t: 'plate', layer: E, id: 'p1' },
     L: { t: 'emitter', dir: 'l' },
-    D: { t: 'door', layer: P, open: 'p1' },
+    D: { t: 'door', open: 'p1' },
   },
   map: [
     '##############################',
@@ -417,9 +417,9 @@ L({
     p: { t: 'plate', layer: P, id: 'p1', under: '~' },
     L: { t: 'emitter', dir: 'r', on: 'p1' },
     R: { t: 'receptor', layer: P, id: 'r1' },
-    D: { t: 'door', layer: P, open: '!r1' },
-    // ECHO has switched the amber crystal off: only the blue one works (Act 2 starts).
-    P: { t: 'exit', layer: P, locked: true },
+    D: { t: 'door', open: '!r1' },
+    // As Ren reaches for it, ECHO steals the amber crystal: only the blue one is left (Act 2 starts).
+    P: { t: 'exit', layer: P, steal: true },
     Q: { t: 'exit', layer: E },
   },
   labels: [
@@ -457,10 +457,10 @@ L({
   title: 'PULLED UNDER', startLayer: E, amberLimit: 225, vestaFade: true,
   intro: [
     { who: 'ECHO', text: 'You picked me! Thank you, Ren! The core is switching everything over to my side. It only takes a little while.' },
-    { who: 'REN', text: "The amber crystal was dark. I didn't really have a choice." },
-    { who: 'ECHO', text: 'Was it? Oops. I may have switched it off. Just a tiny bit.' },
-    { who: 'VESTA', text: "Ren... can you hear me? The copy is taking over. My side is fading, and everyone on it is fading too." },
-    { who: 'VESTA', text: "There's an old backup core, deep under the sleep bay. The choice can still be made there. Please hurry." },
+    { who: 'REN', text: "I didn't pick you. You stole the other crystal." },
+    { who: 'ECHO', text: "Borrowed! Forever. That's basically the same thing." },
+    { who: 'VESTA', text: "Ren... can you hear me? It's started. My side is fading, and everyone on it is fading with it." },
+    { who: 'VESTA', text: 'The backup core is far below us. The choice can still be made there. Keep going down, and please hurry.' },
     { who: 'ECHO', text: "Don't listen to her. Oh, and Ren? I'm going to keep pulling you over to my side. For your own good!" },
   ],
   legend: {

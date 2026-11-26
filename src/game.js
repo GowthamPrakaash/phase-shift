@@ -71,8 +71,10 @@ PS.game = (() => {
 
   function restart() {
     const keepRead = world ? world.terminals.map((x) => x.read) : [];
+    const keepGone = world ? world.exits.map((x) => x.missing) : [];
     loadLevel(levelIndex, false);
     world.terminals.forEach((x, i) => { x.read = !!keepRead[i]; });
+    world.exits.forEach((x, i) => { if (keepGone[i]) crystalGone(x); });
   }
 
   function snapCam() {
@@ -119,8 +121,8 @@ PS.game = (() => {
       let open = w.test(d.open);
       if (!open && d.isOpen) {
         // Never slam shut on something standing in the doorway.
-        const blocked = d.cells.some((c) => (player.layer === d.layer && PS.overlap(player.body(), c)) ||
-          w.crates.some((cr) => cr.layer === d.layer && PS.overlap(cr, c)));
+        const blocked = d.cells.some((c) => (PS.onSide(d, player.layer) && PS.overlap(player.body(), c)) ||
+          w.crates.some((cr) => PS.onSide(d, cr.layer) && PS.overlap(cr, c)));
         if (blocked) open = true;
       }
       if (open !== d.isOpen) PS.audio.play('door');
@@ -157,9 +159,12 @@ PS.game = (() => {
 
     if (!player.dead) {
       for (const ex of w.exits) {
+        // ECHO's theft: as Ren closes in on the crystal (on either side), it's taken.
+        const pcx = player.x + player.w / 2;
+        if (ex.steal && !ex.missing && pcx > ex.x - 24 && pcx < ex.x + T + 24) return startSteal(ex);
         const zone = { x: ex.x + 2, y: ex.y - 8, w: ex.w - 4, h: ex.h + 8 };
         if (!PS.overlap(player, zone) || (ex.layer !== undefined && ex.layer !== player.layer)) continue;
-        if (ex.locked) { player.say('dark'); continue; }
+        if (ex.missing) { player.say('missing'); continue; }
         return finishLevel(ex);
       }
       activeLog = null;
@@ -179,6 +184,48 @@ PS.game = (() => {
     cam.x += (tc.x - cam.x) * 0.15; cam.y += (tc.y - cam.y) * 0.15;
     levelT++;
     if (shiftFx > 0) shiftFx--;
+  }
+
+  // ---------- the theft (room 11) ----------
+  // ECHO has watched Ren switch sides all game and has learned to do it once itself: it pulls
+  // the amber crystal over to the blue side, where it's only a copy, and deletes it.
+  let stealEx = null, stealT = 0;
+  const STEAL_FRAMES = 90;
+  function startSteal(ex) {
+    stealEx = ex; stealT = 0; ex.stealT = 0;
+    player.vx = 0; player.vy = 0;
+    state = 'steal';
+    PS.audio.play('shiftEcho');
+  }
+  function crystalGone(ex) {
+    ex.missing = true; ex.stealT = 0;
+    for (const lb of world.labels) if (lb.layer === ex.layer && /CRYSTAL/.test(lb.text)) lb.text = 'NO CRYSTAL';
+  }
+  function stealLines() {
+    const n = shifts >= 30 ? `${shifts} times` : 'so many times';
+    return [
+      { who: 'ECHO', text: 'Sorry, Ren! Not that one.' },
+      { who: 'REN', text: 'The crystal... where did it go?' },
+      { who: 'ECHO', text: `You switched sides ${n} to get here, and I watched every single one. So I learned how to do it too. Just once, just for something small.` },
+      { who: 'ECHO', text: 'I pulled the amber crystal over to my side. And on my side it was only a copy. Copies, I can delete. Poof!' },
+      { who: 'VESTA', text: 'Ren... the blue crystal is the only one left. Touching it hands everything to the copy.' },
+      { who: 'VESTA', text: "But it won't happen all at once. There's an old backup core, far below the sleep bay. Touch the blue one, and I'll guide you down there. I promise." },
+      { who: 'ECHO', text: "Go on, Ren! There's nothing else to pick." },
+    ];
+  }
+  function stepSteal() {
+    stealT++; stealEx.stealT = stealT;
+    const cx = stealEx.x + 8, cy = stealEx.y + 8 - stealT * 0.15;
+    if (stealT % 6 === 0) PS.burst(cx, cy, stealT % 12 ? C.blueLt : C.amberLt, 3, 1.2, 18);
+    for (let i = PS.fx.length - 1; i >= 0; i--) { const p = PS.fx[i]; p.x += p.vx; p.y += p.vy; p.life--; if (p.life <= 0) PS.fx.splice(i, 1); }
+    if (stealT % 20 === 0) PS.audio.play('membrane');
+    if (stealT >= STEAL_FRAMES) {
+      PS.burst(cx, cy, C.blueTop, 30, 2.5, 40);
+      PS.audio.play('pulled');
+      crystalGone(stealEx);
+      intro = { lines: stealLines(), i: 0, chars: 0 };
+      state = 'intro';
+    }
   }
 
   let finishedSaved = 0; // sleepers saved in the room just finished (for tests)
@@ -241,6 +288,7 @@ PS.game = (() => {
     if (toast && --toast.life <= 0) toast = null;
     if (input.pressed.mute) toast = { text: PS.audio.toggleMute() ? 'SOUND OFF' : 'SOUND ON', life: 90 };
 
+    if (state === 'steal') return stepSteal();
     if (state === 'title') return navigate(titleItems(), input, null);
     if (state === 'rooms') return navigate(roomItems(), input, () => { state = roomsReturn; menu.sel = roomsReturn === 'paused' ? 2 : 0; });
     if (state === 'intro') {
@@ -382,7 +430,7 @@ PS.game = (() => {
     const pods = podsIn(def);
     if (pods) text(`SLEEPERS SAVED ${world.saved}/${pods}`, PS.W - 6, 20, { align: 'right', color: world.saved >= pods ? C.greenLt : C.cream });
 
-    if (activeLog) drawLog(activeLog);
+    if (activeLog && state !== 'steal') drawLog(activeLog);
 
     if (player.dead) {
       if (deadT > 4) dim(deadT > 14 ? 'c50' : 'c25');
@@ -584,6 +632,7 @@ PS.game = (() => {
         PS.input.state.held = { ...keys };
         PS.input.state.pressed = i === 0 ? { ...(keys.pressed || {}) } : {};
         stepWorld(PS.input.state);
+        if (state === 'steal') { stealT = STEAL_FRAMES - 1; stepSteal(); state = 'play'; } // tests skip the scene
         if (state !== 'play') break;
       }
     },

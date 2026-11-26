@@ -387,7 +387,8 @@ PS.render = (() => {
   }
 
   function drawDoor(d, layer) {
-    const ctx = g(), k = KIND[d.layer], active = d.layer === layer;
+    // Button doors are neutral steel and exist on both sides; a door with a side uses its colour.
+    const ctx = g(), k = d.layer === undefined ? STEEL : KIND[d.layer], active = PS.onSide(d, layer);
     for (const c of d.cells) {
       const shrink = Math.round(d.anim * 12);
       if (active) {
@@ -496,13 +497,21 @@ PS.render = (() => {
     const ctx = g(), x = ex.x, y = ex.y;
     if (ex.layer !== undefined) {
       // Crystal anchor: only answers on its own side.
-      if (ex.locked) {
-        // Switched off: grey, still, no glow.
-        sprite(ctx, ['....oo....', '...otto...', '..otllto..', '.otllllbo.', 'otlllllbbo', 'olllllbbbo', '.olllbbbo.', '..ollbbo..', '...obbo...', '....oo....'],
-          x + 3, y + 4, ex.layer === layer ? { o: C.ink, t: C.steelLt, l: C.steel, b: C.steelDk } : { o: C.steelDk, t: C.steel, l: C.steelDk, b: C.steelDk });
+      if (ex.missing) {
+        // Stolen: an empty socket on the pedestal, a few dashes where the crystal was.
+        ctx.fillStyle = ex.layer === layer ? C.steel : C.steelDk;
+        for (const [dx, dy] of [[7, 3], [4, 7], [11, 7], [2, 11], [13, 11], [7, 15]]) ctx.fillRect(x + dx, y + dy - 2, 2, 1);
+        ctx.fillStyle = C.ink; ctx.fillRect(x + 4, y + 14, 8, 2);
         return;
       }
-      const k = KIND[ex.layer], on = ex.layer === layer, bob = Math.round(Math.sin(t * 0.08) * 2);
+      let k = KIND[ex.layer], on = ex.layer === layer, bob = Math.round(Math.sin(t * 0.08) * 2);
+      if (ex.stealT) {
+        // Being pulled to the blue side: flickers amber/blue faster and faster, lifting off.
+        const rate = Math.max(2, 12 - (ex.stealT >> 3));
+        if ((ex.stealT / rate | 0) % 2) k = KIND[1];
+        on = true; bob = -Math.round(ex.stealT * 0.15);
+        light(x + 8, y + 8 + bob, 30 + ex.stealT * 0.3, '100,200,255', 0.6);
+      }
       const rows = ['....oo....', '...otto...', '..otllto..', '.otllllbo.', 'otlllllbbo', 'olllllbbbo', '.olllbbbo.', '..ollbbo..', '...obbo...', '....oo....'];
       sprite(ctx, rows, x + 3, y + 2 + bob, on ? { o: C.ink, t: k.top, l: k.lt, b: k.base } : { o: k.dk, t: k.base, l: k.dk, b: k.dk });
       if (on) light(x + 8, y + 8, 34, ex.layer === PS.PRIME ? '255,170,80' : '100,200,255', 0.7);
@@ -642,10 +651,10 @@ PS.render = (() => {
       blocked: "CAN'T SWITCH: SOMETHING'S IN THE WAY",
       pod: "CAN'T SWITCH WHILE CARRYING A SLEEPER",
       pulled: 'PULLED TO THE BLUE SIDE!',
-      dark: "IT'S DARK. SOMEONE SWITCHED IT OFF.",
+      missing: 'THE AMBER CRYSTAL IS GONE.',
     };
     const msg = MSG[p.blockedReason] || MSG.blocked;
-    const edge = p.blockedReason === 'pulled' ? C.blueLt : p.blockedReason === 'dark' ? C.steelLt : C.red;
+    const edge = p.blockedReason === 'pulled' ? C.blueLt : p.blockedReason === 'missing' ? C.amberLt : C.red;
     const w = PS.font.width(msg, { small: true }) + 6, h = 9;
     const bx = PS.clamp(x + 5 - (w >> 1), camX + 2, camX + W - w - 2), by = y - (p.held ? 30 : 15);
     ctx.fillStyle = C.ink; ctx.fillRect(bx, by, w, h);

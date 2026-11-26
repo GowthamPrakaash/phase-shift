@@ -82,7 +82,7 @@ PS.World = class World {
               ch = 'R';
               break;
             case 'exit':
-              this.exits.push({ x: px, y: py, w: T, h: T, layer: L.layer, ending: L.ending, locked: L.locked });
+              this.exits.push({ x: px, y: py, w: T, h: T, layer: L.layer, ending: L.ending, steal: L.steal });
               break;
             case 'term': // story log terminal
             case 'sign': // wooden instruction sign
@@ -99,7 +99,7 @@ PS.World = class World {
       this.tiles.push(row);
     }
     this.pw = this.w * T;
-    this.labels = def.labels || [];
+    this.labels = (def.labels || []).map((lb) => ({ ...lb })); // copies: a marker's text can change in play
     // Signs and logs always stand on the floor below where they're placed,
     // and are read only while Ren is touching them.
     for (const term of this.terminals) {
@@ -162,7 +162,7 @@ PS.World = class World {
         else if (this.tile(tx, ty) === '=') out.push({ x: tx * T, y: ty * T, w: T, h: 4, oneWay: true });
       }
     for (const d of this.doors)
-      if (d.layer === layer && !d.isOpen) for (const c of d.cells) out.push(c);
+      if (PS.onSide(d, layer) && !d.isOpen) for (const c of d.cells) out.push(c);
     if (layer === PS.ECHO)
       for (const e of this.emitters) for (const r of e.beams[PS.ECHO]) out.push(r);
     return out;

@@ -53,8 +53,19 @@ box with a helmet face.
 3. **Rooms 8–10:** Logs reveal that every switch makes the copy stronger and the real side
    weaker. VESTA admits it and asks Ren to keep going. A deleted note from ECHO shows what it
    really wants.
-4. **Room 11, The Core:** Ren chooses which station to keep.
-   - **Amber crystal:** the copy folds away. The station stays broken, and the crew live.
+4. **Room 11, The Core:** the choice seems to arrive. As Ren reaches for the amber crystal,
+   it flickers blue and vanishes: ECHO has watched Ren switch sides all game and has learned to
+   do it once itself. It pulls the crystal to its side, where it is only a copy, and deletes it.
+   The pedestal stays empty ("THE AMBER CRYSTAL IS GONE."). Weak VESTA tells Ren to touch the
+   blue crystal anyway and promises to guide them to an old backup core.
+5. **Act 2, rooms 12–16:** the copy is taking over. It keeps pulling Ren to the blue side
+   (the blue pull meter), VESTA fades (dimmed face), and the seven sleepers in their pods fade
+   with the amber side unless Ren carries them to lifts that drop them to the shielded backup
+   core.
+6. **Room 16, The Old Core:** the real choice. The blue crystal is a short walk; the amber one
+   is a climb on blinking steps against the pull.
+   - **Amber crystal:** the copy folds away. The station stays broken, and the sleepers Ren
+     saved wake up (three versions: all seven, some, none).
    - **Blue crystal:** a perfect station, with nobody left in it.
 
 ## 4. Core mechanics
@@ -64,10 +75,13 @@ box with a helmet face.
 | **Ghost view** | The inactive layer is drawn as faint outlines, so you can always plan. |
 | **Crates** | Each belongs to a layer. A **held** crate shifts with you. A thrown crate keeps its momentum. |
 | **Phase membranes** | Shimmering vertical strips. Any *object* that passes through one flips to the other layer and keeps its momentum. This is how you get a crate somewhere you can't go yourself. |
-| **Pressure plates / doors** | Plates, doors and receptors each live in one layer. A crate in the right layer holds a plate down while you work elsewhere. |
+| **Pressure plates / doors** | Plates and receptors each live in one layer. A crate in the right layer holds a plate down while you work elsewhere. Doors they open are neutral steel and block both sides (a door can still be given a `layer` in the legend if a room ever needs a one-sided one). |
 | **Lasers** | Emitters exist in both layers. The beam is traced separately per layer (blocked by that layer's walls, doors and crates). In **PRIME** the beam is lethal. In **ECHO** the same beam is **hard light**: a solid bridge or wall. |
 | **Coolant** | The same fluid volume behaves differently in each layer. In **PRIME** it is plain water: Ren and boxes both sink slowly (so you can walk the bottom). In **ECHO** it is dense **coolant**: everything shoots up from deep down, pops out once, then bobs to a stop on the surface. Ren can kick up off the surface, but only about 26px (a jump from solid ground is 45px), and a floating box carries whoever stands on it. |
 | **Dampers** | Purple-hatched zones where the harness cannot shift. |
+| **Blue pull** (Act 2) | `amberLimit` in a room: a meter fills while Ren is on the amber side and drains 3× faster on the blue side; it pauses in a damper. When full, Ren is forced to the blue side (a carried pod is dropped first). Being pulled inside a blue-only block is fatal. |
+| **Sleep pods / lifts** (Act 2) | Pods are amber-only boxes holding crew (7 in total). Ren can't switch while carrying one, and pods can't be thrown or flipped by membranes. A pod resting on a green lift is saved; a pod that lands on spikes returns to its start. Each room keeps its best count, and the amber ending depends on the total. |
+| **Blinking blocks** (Act 2) | `f` and `g` tiles: amber-only blocks that take turns being solid (`flicker: {on, off}`), flashing before they switch off. One lamp dot or two shows the group. A block never appears inside Ren or a box. |
 
 ### Combination tricks levels are built around
 - **Lift-and-shift:** ride an Echo updraft, shift to Prime at its peak, and keep the upward
@@ -88,14 +102,19 @@ The first three rooms teach one idea each, with a sign right before it.
 | 1 | Wake Up | Walk, hop a few steps, switch to blue to pass an amber wall. |
 | 2 | Two Sides | Starts on the blue side. Switch to amber through a blue wall, then back to blue to cross a blue floor over amber spikes. |
 | 3 | Mind the Gap | Amber floor, then blue floor, with grey blocks to switch on. Coloured spikes. Walk through a blue pillar on the amber side. |
-| 4 | Heavy Lifting | A blue button opens an amber door. Carry a box through a blue wall, switch with it and leave it on the button. |
+| 4 | Heavy Lifting | A blue button opens a door. Carry a box through a blue wall, switch with it and leave it on the button. |
 | 5 | Shimmer | The button is in a no-switch zone behind spikes. Throw an amber box through the membrane so it lands blue. |
 | 6 | Undertow | Sink in amber water to walk under a wall, rise in the blue updraft, switch at the top to land on an amber ledge. |
 | 7 | Sink or Float | Boxes sink in amber water and float on blue coolant. Ren can't swim out of the coolant pit (the kick off the surface is only ~26px; the far bank is 32px up). Throw a box in on the blue side so it floats, kick up onto it and jump out. Then drop a box into the well on the amber side so it sinks onto the button at the bottom. |
 | 8 | Bridge of Light | Walk the blue solid beam. Switch on grey ledges beside each blue pillar. |
 | 9 | Eclipse | The door opens only when its target is dark. An amber box blocks the amber beam; the blue bridge stays up. |
 | 10 | Static | Solid light catches blue boxes, amber boxes fall through. Throw on the amber side and the membrane flips the box onto the blue button. |
-| 11 | The Core | A finale that combines earlier ideas, with no signs. Sink a box onto an underwater amber button to switch on the laser. Its blue beam is the bridge across the spike pit, but the same laser lights the target that keeps the core door shut. Carry a second box across, switch to amber on the landing and drop it into the slot so it blocks the amber beam (the blue bridge stays). Then choose a crystal. |
+| 11 | The Core | A finale that combines earlier ideas, with no signs. Sink a box onto an underwater amber button to switch on the laser. Its blue beam is the bridge across the spike pit, but the same laser lights the target that keeps the core door shut. Carry a second box across, switch to amber on the landing and drop it into the slot so it blocks the amber beam (the blue bridge stays). Then ECHO steals the amber crystal, so the blue one is the only way on. |
+| 12 | Pulled Under | Teaches the blue pull: amber stretches over a spike pit, too long to do back to back. Empty the meter on the blue side on grey rest spots. |
+| 13 | Sleep Bay | Carry a 2-crew pod across amber floors; set it down on the grey spot to empty the meter, then take it on, up a step, to the lift. |
+| 14 | Flicker | Blinking floors with grey islands; cross each while lit, rest the pod to empty the meter, jump the gaps in the mixed stretch. 2 crew. |
+| 15 | Deep Water | Sink with a 3-crew pod into amber water, through a tunnel that is solid on the blue side, set it on the lift inside, get out before the pull, rise in the blue coolant. |
+| 16 | The Old Core | The blue crystal is a stroll on a blue floor. The amber crystal is up blinking steps with one grey rest step; being pulled drops you onto the easy blue path. |
 
 ## 6. Controls
 - Move: A/D or ←/→. Jump: W, ↑ or Space.

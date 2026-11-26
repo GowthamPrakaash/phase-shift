@@ -75,7 +75,7 @@ PS.traceBeams = function (world) {
 function doorBlocks(world, tx, ty, layer) {
   const T = PS.T;
   for (const d of world.doors) {
-    if (d.layer !== layer || d.isOpen) continue;
+    if (!PS.onSide(d, layer) || d.isOpen) continue;
     for (const c of d.cells) if (c.x === tx * T && c.y === ty * T) return true;
   }
   return false;
