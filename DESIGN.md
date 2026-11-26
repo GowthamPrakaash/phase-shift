@@ -1,0 +1,133 @@
+# PHASE SHIFT — Game Design Document
+
+## 1. Pitch
+A 2D puzzle-platformer set on **Station Lyre**, a research station that now exists twice.
+You carry the only working *phase harness* and can flip between the two overlapping
+versions of the station at will. Every wall, floor, spike, door and plate belongs to
+one layer, the other, or both. The puzzle is never "where do I go", it's
+**"which version of this room do I need to be in, and when?"**
+
+## 2. Tech decision: JavaScript (Canvas 2D) over Godot
+| Concern | JavaScript | Godot + pixel art |
+|---|---|---|
+| Two-layer collision / laser tracing | Tiny custom engine, exact control | Physics layers work, but swapping layers mid-step and keeping momentum fights the built-in solver |
+| Art pipeline | Procedural pixel art at 480×270, no asset tooling needed | Needs sprite sheets and a tileset authored in an editor |
+| Distribution | Open `index.html`, share a link, runs on any device | Export templates per platform; web export is heavy (~30 MB) |
+| Iteration | Levels are ASCII text; edit, refresh | Scene editor is nicer for big hand-built levels |
+
+The core mechanic is a grid with two collision masks, and the game ships with eleven
+hand-authored rooms. A small custom JS engine fits that better and starts with no
+friction. Godot would be worth it for a large, art-heavy, console-bound version later.
+The level format (ASCII + legend) ports to a Godot TileMap easily if needed.
+
+## 3. Narrative
+
+### Setting
+A research station runs a test of its experimental power core at 3:14 one night. The core
+breaks, and now there are **two copies of the station** stacked in the same place:
+
+- **The amber side** (PRIME in code): the real station. Damaged, rusty, leaking. Seven crew are
+  asleep in the sleep pods, waiting for rescue.
+- **The blue side** (ECHO in code): a perfect copy. Clean, shiny, humming, and empty.
+
+### Characters
+Two voices talk to the player, and the game makes it obvious which is which:
+
+| | VESTA | ECHO |
+|---|---|---|
+| Who | The real station's computer | The copy's computer, "born an hour ago" |
+| Colour | Amber | Blue |
+| Dialogue box | Left side, amber frame | Right side, blue frame |
+| Face | Old cracked amber screen | Round smiling blue face |
+| Voice blip | Low square wave | High sine chirp |
+| Personality | Tired, honest, plain-spoken | Cheerful, eager, says things that aren't true |
+
+**Ren** (you) wears the test suit, the only thing that can switch sides. Ren's lines use a white
+box with a helmet face.
+
+### Arc (told in room intros and story logs)
+1. **Rooms 1–3:** Ren wakes. VESTA and ECHO introduce themselves and the two sides. Both want
+   Ren at the CORE.
+2. **Rooms 4–7:** ECHO claims the crew left. VESTA says the escape ships are still docked. A
+   crew note says seven people are in the sleep pods. ECHO slips ("You always do!").
+3. **Rooms 8–10:** Logs reveal that every switch makes the copy stronger and the real side
+   weaker. VESTA admits it and asks Ren to keep going. A deleted note from ECHO shows what it
+   really wants.
+4. **Room 11, The Core:** Ren chooses which station to keep.
+   - **Amber crystal:** the copy folds away. The station stays broken, and the crew live.
+   - **Blue crystal:** a perfect station, with nobody left in it.
+
+## 4. Core mechanics
+| Mechanic | Rule |
+|---|---|
+| **Phase shift** | Instantly swap layer. **Velocity is preserved.** It fails (red flash) if Ren, or a held crate, would end up inside a solid of the target layer. |
+| **Ghost view** | The inactive layer is drawn as faint outlines, so you can always plan. |
+| **Crates** | Each belongs to a layer. A **held** crate shifts with you. A thrown crate keeps its momentum. |
+| **Phase membranes** | Shimmering vertical strips. Any *object* that passes through one flips to the other layer and keeps its momentum. This is how you get a crate somewhere you can't go yourself. |
+| **Pressure plates / doors** | Plates, doors and receptors each live in one layer. A crate in the right layer holds a plate down while you work elsewhere. |
+| **Lasers** | Emitters exist in both layers. The beam is traced separately per layer (blocked by that layer's walls, doors and crates). In **PRIME** the beam is lethal. In **ECHO** the same beam is **hard light**: a solid bridge or wall. |
+| **Coolant** | The same fluid volume behaves differently in each layer. In **PRIME** it is plain water: Ren and boxes both sink slowly (so you can walk the bottom). In **ECHO** it is dense **coolant**: everything shoots up from deep down, pops out once, then bobs to a stop on the surface. Ren can kick up off the surface, but only about 26px (a jump from solid ground is 45px), and a floating box carries whoever stands on it. |
+| **Dampers** | Purple-hatched zones where the harness cannot shift. |
+
+### Combination tricks levels are built around
+- **Lift-and-shift:** ride an Echo updraft, shift to Prime at its peak, and keep the upward
+  speed to reach a Prime-only ledge.
+- **Bridge-and-drop:** walk on an Echo hard-light beam, then shift to Prime to fall
+  *through* it (the Prime beam is lethal, so time it after you clear the beam line).
+- **Membrane throw:** throw a Prime crate through a membrane so it lands as an Echo crate
+  on an Echo plate behind an Echo wall.
+- **Beam blocking:** a Prime crate blocks the lethal Prime beam while the Echo beam stays
+  a bridge.
+
+## 5. Level list (as built)
+Every room is proven solvable by a scripted playthrough (`node tools/sim.js tools/solutions.js`).
+The first three rooms teach one idea each, with a sign right before it.
+
+| # | Title | The puzzle |
+|---|---|---|
+| 1 | Wake Up | Walk, hop a few steps, switch to blue to pass an amber wall. |
+| 2 | Two Sides | Starts on the blue side. Switch to amber through a blue wall, then back to blue to cross a blue floor over amber spikes. |
+| 3 | Mind the Gap | Amber floor, then blue floor, with grey blocks to switch on. Coloured spikes. Walk through a blue pillar on the amber side. |
+| 4 | Heavy Lifting | A blue button opens an amber door. Carry a box through a blue wall, switch with it and leave it on the button. |
+| 5 | Shimmer | The button is in a no-switch zone behind spikes. Throw an amber box through the membrane so it lands blue. |
+| 6 | Undertow | Sink in amber water to walk under a wall, rise in the blue updraft, switch at the top to land on an amber ledge. |
+| 7 | Sink or Float | Boxes sink in amber water and float on blue coolant. Ren can't swim out of the coolant pit (the kick off the surface is only ~26px; the far bank is 32px up). Throw a box in on the blue side so it floats, kick up onto it and jump out. Then drop a box into the well on the amber side so it sinks onto the button at the bottom. |
+| 8 | Bridge of Light | Walk the blue solid beam. Switch on grey ledges beside each blue pillar. |
+| 9 | Eclipse | The door opens only when its target is dark. An amber box blocks the amber beam; the blue bridge stays up. |
+| 10 | Static | Solid light catches blue boxes, amber boxes fall through. Throw on the amber side and the membrane flips the box onto the blue button. |
+| 11 | The Core | A finale that combines earlier ideas, with no signs. Sink a box onto an underwater amber button to switch on the laser. Its blue beam is the bridge across the spike pit, but the same laser lights the target that keeps the core door shut. Carry a second box across, switch to amber on the landing and drop it into the slot so it blocks the amber beam (the blue bridge stays). Then choose a crystal. |
+
+## 6. Controls
+- Move: A/D or ←/→. Jump: W, ↑ or Space.
+- **Switch sides: Shift or K**
+- Pick up / put down crate: E or J. Throw: F or L.
+- Pause: Esc (resume, restart room, rooms list, main menu). Mute: M.
+- The main menu and pause menu both have a rooms list showing completed and in-progress rooms.
+
+## 6b. Teaching
+- **Plain words on screen:** amber side / blue side, switch, box, floor button, water, laser, solid beam, target, no-switch zone, crystal. Code names (PRIME, ECHO, plate, receptor, damper) stay in the code.
+- **Colour key:** grey = both sides, amber = amber side only, blue = blue side only. Blocks from the other side are dotted outlines with a light dither.
+- **Colour key everywhere:** spikes, buttons, doors, boxes, targets and beams use the same amber/blue/grey code as blocks.
+- **Switch feedback:** if a switch is refused, a red bubble over Ren says why ("SOMETHING'S IN THE WAY" or "CAN'T SWITCH IN HERE").
+- **Wires:** a grey cable runs under the floor from each button or laser target to the door it controls, and lights up with pulses toward the door while the door is open. Wires are neutral grey because a link works across sides; the button keeps its colour because that decides which side can press it.
+- **Sign spacing:** signs and logs are spaced so Ren can't touch two at once (`tools/check-layout.js` enforces it); if two are ever in reach, the nearest one shows.
+- **Wooden signs** explain what a new element does, the first time it appears, and nothing more: no step-by-step solutions, and no repeats of earlier rooms. Only rooms 1-3 name controls. Players work out the puzzles themselves.
+- **Log terminals** carry the story. Both are read only while Ren is touching them, and the text shows at the top of the screen.
+- **Markers** (tiny pixel-font tags with arrows) point out each new element the first time it appears. `tools/check-layout.js` guarantees they never cover blocks, objects, beams or each other, and they fade when Ren stands behind one.
+- **Oxygen:** about 10 seconds under coolant in either layer, refilling four times as fast in air. A meter appears over Ren while it isn't full.
+
+## 7. Art & audio direction
+- **Retro look:** a fixed palette, checkerboard dithering instead of transparency, 1px dark
+  outlines, bitmap sprites, and a 5×7 bitmap font for all text. Dialogue uses bordered
+  boxes with 32×32 portraits and name tabs.
+- **Resolution:** the world is drawn at 480×270 with 16px tiles, then scaled to the screen
+  (whole-number scaling when the screen is big enough, so pixels stay perfectly square). The
+  camera moves in sub-pixel steps for smooth scrolling.
+- **HD layer:** soft glows (Ren's suit, lasers, exits, crystals, logs) are drawn at the screen's
+  real resolution on top of the pixel art, plus a vignette and thin scanlines. This keeps the
+  old-school pixels while the image still feels crisp on a modern or phone screen.
+- **Amber side:** rusty brick blocks, warm brown background. **Blue side:** clean tech panels
+  with diamonds, deep navy background with a grid. Grey riveted steel is on both sides.
+- **Switching sides:** a dithered wipe in the new side's colour sweeps down the screen.
+- **Ren** is a placeholder 10×14 sprite with walk and jump frames. A proper character design comes later.
+- Audio is synthesized with WebAudio, so no asset files are needed.
