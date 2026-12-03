@@ -1,15 +1,18 @@
 // Tiny WebAudio synth: every sound is generated, no asset files.
 PS.audio = (() => {
-  let ctx = null, master = null, droneNodes = null;
-  let muted = false;
+  let ctx = null, master = null, sfxBus = null, musicBus = null, droneNodes = null;
+  let muted = false, sfxVol = 0.8, musicVol = 0.7;
 
   function unlock() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain();
-      master.gain.value = 0.35;
+      master.gain.value = muted ? 0 : 1;
       master.connect(ctx.destination);
+      // Sound effects and music have their own volume (Settings).
+      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.35 * sfxVol; sfxBus.connect(master);
+      musicBus = ctx.createGain(); musicBus.gain.value = 0.35 * musicVol; musicBus.connect(master);
     } catch (e) { ctx = null; }
   }
 
@@ -23,7 +26,7 @@ PS.audio = (() => {
     o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(master);
+    o.connect(g); g.connect(sfxBus);
     o.start(t); o.stop(t + dur + 0.02);
   }
 
@@ -36,7 +39,7 @@ PS.audio = (() => {
     const src = ctx.createBufferSource();
     const g = ctx.createGain();
     g.gain.value = vol;
-    src.buffer = buf; src.connect(g); g.connect(master);
+    src.buffer = buf; src.connect(g); g.connect(sfxBus);
     src.start();
   }
 
@@ -69,7 +72,7 @@ PS.audio = (() => {
   function drone(layer) {
     if (!ctx || muted) return;
     if (!droneNodes) {
-      const g = ctx.createGain(); g.gain.value = 0.05; g.connect(master);
+      const g = ctx.createGain(); g.gain.value = 0.05; g.connect(sfxBus);
       const a = ctx.createOscillator(); a.type = 'sine';
       const b = ctx.createOscillator(); b.type = 'triangle';
       a.connect(g); b.connect(g); a.start(); b.start();
@@ -84,6 +87,13 @@ PS.audio = (() => {
   return {
     unlock, drone,
     play(name) { if (sfx[name]) sfx[name](); },
-    toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.35; return muted; },
+    toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; return muted; },
+    // Volumes 0..1 for sound effects and music.
+    setVolume(sfx, music) {
+      sfxVol = sfx; musicVol = music;
+      if (sfxBus) sfxBus.gain.value = 0.35 * sfx;
+      if (musicBus) musicBus.gain.value = 0.35 * music;
+    },
+    get ctx() { return ctx; }, get musicBus() { return musicBus; },
   };
 })();

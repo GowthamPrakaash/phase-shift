@@ -10,6 +10,14 @@ const onFor = (i, k) => (p, w) => w.flick[i] && w.flickerCycle().on - w.flickerL
 const fresh = (i, k) => (p, w) => w.flick[i] && w.flickerLeft(i) >= w.flickerCycle().on - k;
 // Stand on the blue side until the blue pull meter is empty.
 const DRAIN = [[1, {}, ['shift']], [200, {}, null, (p) => p.amberT === 0], [1, {}, ['shift']]];
+// Jump and hold the direction until landing.
+const JR = [[1, RJ, ['jump']], [60, RJ, null, (p) => p.ground]], JL = [[1, LJ, ['jump']], [60, LJ, null, (p) => p.ground]];
+// Jump right, switching sides `k` frames into the jump.
+const JRS = (k) => [[1, RJ, ['jump']], [k, RJ], [1, RJ, ['shift']], [60, RJ, null, (p) => p.ground]];
+// Run to `x` and switch to the blue side, stop a little further on, wait for the pull meter to empty, switch back.
+const rest = (x) => [[200, R, null, (p) => p.x >= x], S, [60, R, null, (p) => p.x >= x + 31], until((p) => p.amberT === 0, 200), S];
+// Room clock position for a 160-frame blink cycle.
+const ph = (k) => (p, w) => w.t % 160 === k;
 
 // Shared route for the finale, ending inside the core room on the amber side:
 // sink a box onto the underwater button to power the laser, cross its solid beam on the
@@ -83,13 +91,108 @@ module.exports = {
   14: () => [wait(3), [60, R, null, (p) => p.x >= 80], S, G, [300, R, null, (p) => p.x >= 284 && p.ground], wait(3), DROP,
     [200, R, null, (p) => p.x >= 422], S, [120, R, null, (p) => p.floating], wait(10), [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground],
     [200, R]],
-  // The Old Core: climb the blinking steps on the amber side (rest on the grey step), touch the amber crystal.
+  // The Climb: climb the blinking steps on the amber side (rest on the grey step), out the top exit.
   15: () => [wait(3), [80, R, null, (p) => p.x >= 100], until(fresh(0, 40)), S, [60, R, null, (p) => p.x >= 186], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
     until(fresh(1, 10)), [20, R, null, (p) => p.x >= 238], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
     [20, R, null, (p) => p.x >= 302], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground], [20, Lf, null, (p) => p.x <= 350], wait(4),
     S, until(onFor(0, 85)), S, [20, R, null, (p) => p.x >= 366], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
     until(fresh(1, 10)), [20, R, null, (p) => p.x >= 430], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
     [20, R, null, (p) => p.x >= 484], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground], [200, R]],
-  // ...or walk to the blue crystal.
-  '15echo': () => [wait(3), [300, R]],
+  // Cold Storage: a carried pod shields Ren from the fences. Rest in the middle, send the first
+  // pod down the lift, come back over the top on the blue side, then fetch the second.
+  16: () => [wait(3), [60, R, null, (p) => p.x >= 98], S, G, [200, R, null, (p) => p.x >= 290], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [200, R, null, (p) => p.x >= 400], wait(3), DROP, ...DRAIN, G, [200, R, null, (p) => p.x >= 590], wait(3), DROP, wait(30),
+    S, [20, Lf, null, (p) => p.x <= 570], [40, R, null, (p) => p.x >= 600], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [30, R, null, (p) => p.x >= 666], [30, Lf, null, (p) => p.x <= 640], [1, LJ, ['jump']], [40, LJ, null, (p) => p.ground],
+    [30, R, null, (p) => p.x >= 600], [30, Lf, null, (p) => p.x <= 586], [1, LJ, ['jump']], [40, LJ, null, (p) => p.ground],
+    [200, Lf, null, (p) => p.y > 200 && p.ground], S, [200, Lf, null, (p) => p.x <= 345], wait(3), G,
+    [300, R, null, (p) => p.x >= 590], wait(3), DROP, wait(30), [300, R]],
+  // Dead Weight, the hard way: carry the sleeper over the wall, resting it on the steps, then the lift.
+  17: () => [wait(3), [30, R, null, (p) => p.x >= 66], S, G, [60, R, null, (p) => p.x >= 168], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [30, R, null, (p) => p.x >= 224], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [2, Lf], wait(3), DROP, S, until((p, w) => p.amberT === 0 && fresh(0, 20)(p, w)), S, G,
+    [30, R, null, (p) => p.x >= 274], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [30, R, null, (p) => p.x >= 334], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [2, Lf], wait(3), DROP, ...DRAIN, G, [30, R, null, (p) => p.x >= 404], [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground],
+    [200, R, null, (p) => p.x >= 540], wait(3), DROP, wait(30), [300, R]],
+  // ...or the easy way: leave the sleeper on the button.
+  '17easy': () => [wait(3), [30, R, null, (p) => p.x >= 66], S, G, [200, R, null, (p) => p.x >= 118], wait(3), DROP, wait(10),
+    [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground], [400, R]],
+  // Backup Core: drop floor by floor, switching sides to land clear of the spikes.
+  18: () => [wait(3), S, [100, R, null, (p) => p.x >= 150 && p.ground], wait(3), S, [100, {}, null, (p) => p.ground && p.y > 170], wait(3),
+    S, [100, {}, null, (p) => p.ground && p.y > 250], wait(3), S, [100, {}, null, (p) => p.ground && p.y > 330], wait(3),
+    [100, R, null, (p) => p.x >= 230], S, [200, {}]],
+
+  // ---- Act 3: the copy repeats every input 2 s later (1.5 s in Last Light), on the blue side.
+  // Second Ren: cross the blue bridge and wait at the door; the copy steps on the button behind you.
+  19: () => [wait(3), [80, R, null, (p) => p.x >= 100], S, [600, R]],
+  // Follow Me: jump on the top track wherever the copy has to jump on the bottom one.
+  20: () => [wait(3), [80, R, null, (p) => p.x >= 112], ...JR, [80, R, null, (p) => p.x >= 250], ...JR,
+    [80, R, null, (p) => p.x >= 330], S, [800, R]],
+  // Heavy Hands: pick up above the box and put down above the button, so the copy carries it;
+  // jump so the copy hops the box, then it ends up on the second button against its track's end.
+  21: () => [wait(3), [80, R, null, (p) => p.x >= 100], wait(8), G, [80, R, null, (p) => p.x >= 192], wait(8), G,
+    wait(4), ...JR, [900, R]],
+  // Mirror Hall: slip through the blue wall on the amber side so the copy is stuck on the button;
+  // a jump makes it hop off the button two seconds later, which opens the second door.
+  22: () => [wait(3), [80, R, null, (p) => p.x >= 120], S, [80, R, null, (p) => p.x >= 200], S, [300, R, null, (p) => p.x >= 300], S,
+    [300, R, null, (p) => p.x >= 330], [1, RJ, ['jump']], [60, R, null, (p) => p.ground], [600, R]],
+  // ECHO's Heart: fetch the box, wait on the amber side until the copy has caught up, then carry
+  // the box back past it and put it on the button.
+  23: () => [wait(3), [80, R, null, (p) => p.x >= 200], S, [300, R, null, (p) => p.x >= 556], wait(8), G, S,
+    until((p, w) => w.copy.x >= 550 && Math.abs(w.copy.vx) < 0.1, 300), wait(5), [100, Lf, null, (p) => p.x <= 472], S,
+    [300, Lf, null, (p) => p.x <= 180], wait(8), G, wait(4), ...JL, [300, Lf]],
+  // Last Light: climb, waiting for the blinking steps on grey ledges on the amber side.
+  24: () => [wait(3), S, [80, R, null, (p) => p.x >= 76], ...JR, [80, R, null, (p) => p.x >= 150], ...JR,
+    S, [60, R, null, (p) => p.x >= 240], wait(4), until(fresh(0, 2), 300),
+    [60, R, null, (p) => p.x >= 276], ...JR, [30, R, null, (p) => p.x >= 330], [60, Lf, null, (p) => p.x <= 312], ...JL,
+    [60, Lf, null, (p) => p.x <= 214], S, ...JL, [60, Lf, null, (p) => p.x <= 134], ...JL,
+    S, [40, Lf, null, (p) => p.x <= 40], until(fresh(1, 2), 300), [40, R, null, (p) => p.x >= 84], ...JR,
+    [40, R, null, (p) => p.x >= 146], [1, RJ, ['jump']], [6, RJ], S, [60, RJ, null, (p) => p.ground],
+    [40, R, null, (p) => p.x >= 244], ...JR, [40, R, null, (p) => p.x >= 330], S, wait(4), until(fresh(0, 2), 300),
+    S, [40, Lf, null, (p) => p.x <= 282], ...JL, [40, Lf, null, (p) => p.x <= 188], [1, LJ, ['jump']], [6, LJ], S, [60, LJ, null, (p) => p.ground],
+    [40, Lf, null, (p) => p.x <= 124], ...JL, [200, Lf]],
+  // Loose Tiles: switch at each gap; jump the wide ones, switching mid-air.
+  26: () => [wait(3), [80, R, null, (p) => p.x >= 106], [1, R, ['shift']], [80, R, null, (p) => p.x >= 154], [1, R, ['shift']],
+    [80, R, null, (p) => p.x >= 196], ...JRS(8), [80, R, null, (p) => p.x >= 258], ...JRS(10), [80, R, null, (p) => p.x >= 340], ...JRS(8), [300, R]],
+  // Rip Current: sink on the amber side, bob up on the blue side to clear each wall.
+  27: () => [wait(3), [300, R, null, (p) => p.x >= 180 && p.ground && p.y > 200], S, [200, R, null, (p) => p.floating], [200, R, null, (p) => p.x >= 266], S,
+  [300, R, null, (p) => p.x >= 345 && p.ground && p.y > 200], S, [200, R, null, (p) => p.floating], wait(10), [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground], [100, R]],
+  // Blackout: throw the box out of the beam so the receptor lights and the door opens.
+  28: () => [wait(3), G, THROW, wait(60), S, [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground], [300, R, null, (p) => p.x >= 362], ...JR, [200, R]],
+  // Riptide: short amber runs, emptying the meter on each blue stretch.
+  29: () => [wait(3), [60, R, null, (p) => p.x >= 58], S, ...rest(218), ...rest(410), [300, R]],
+  // Strobe: wait on the grey islands (on the blue side) for each stretch to light.
+  30: () => [wait(3), [60, R, null, (p) => p.x >= 46], until(ph(155)), S, [100, R, null, (p) => p.x >= 148], S, until(ph(70)), S,
+  [100, R, null, (p) => p.x >= 260], S, until(ph(45)), S, [100, R, null, (p) => p.x >= 390], S, until(ph(105)), S, [300, R]],
+  // Cold Light: carry the box overhead under the fences; put it down on grey to empty the meter.
+  31: () => [wait(3), S, wait(2), G, [200, R, null, (p) => p.x >= 200], wait(3), G, ...DRAIN, G,
+  [200, R, null, (p) => p.x >= 392], wait(3), G, ...DRAIN, G, [300, R]],
+  // Double Track: the copy carries the box over its wall and drops it on the first button; switch to cross the spikes.
+  32: () => [wait(3), [80, R, null, (p) => p.x >= 84], wait(8), G, [80, R, null, (p) => p.x >= 135], S, [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground],
+  [80, R, null, (p) => p.x >= 236], wait(8), G, S, wait(4), [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground], [900, R]],
+  // Looking Glass: jump once past the first door so the copy hops onto the second button; past the
+  // second door, walk back and jump left so it hops back onto the first one, which opens the third.
+  33: () => [wait(3), [300, R, null, (p) => p.x >= 290], wait(2), [1, RJ, ['jump']], [60, RJ, null, (p) => p.ground],
+    [400, R, null, (p) => p.x >= 560], [40, Lf], [1, LJ, ['jump']], [60, LJ, null, (p) => p.ground], [900, R]],
+  // The Choice: the amber crystal on the amber side, or the blue one on the blue side.
+  '25prime': () => [wait(3), [80, R, null, (p) => p.x >= 92], ...JR, [60, R]],
+  '25echo': () => [wait(3), S, [200, R, null, (p) => p.x >= 300], ...JR, [60, R]],
+  // Whole Again: with all eight of ECHO's notes, the third way opens between the crystals.
+  '25whole': (PS) => { PS.save.progress.notes = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8']; return [wait(3), [600, R]]; },
+  // Routes into each cracked panel (bonus rooms).
+  '2bonus': () => [wait(3), [100, Lf]],
+  '5bonus': () => [wait(3), [100, R, null, (p) => p.x >= 98], [200, {}, null, (p) => p.ground], [100, Lf]],
+  '8bonus': () => [wait(3), ...JL, [60, Lf]],
+  '11bonus': () => [wait(3), [60, R, null, (p) => p.x >= 82], wait(4), S, [200, R, null, (p) => p.x >= 262 && p.ground], wait(6),
+    ...DRAIN, [200, R, null, (p) => p.x >= 534 && p.ground], wait(6), ...DRAIN, [300, R, null, (p) => p.x >= 880], ...JR, [30, R]],
+  '13bonus': () => [wait(3), [100, Lf]],
+  '16bonus': () => [wait(3), [60, R, null, (p) => p.x >= 98], S, G, [200, R, null, (p) => p.x >= 290], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [200, R, null, (p) => p.x >= 400], wait(3), DROP, ...DRAIN, G, [200, R, null, (p) => p.x >= 590], wait(3), DROP, wait(30),
+    S, [20, Lf, null, (p) => p.x <= 570], [40, R, null, (p) => p.x >= 600], [1, RJ, ['jump']], [40, RJ, null, (p) => p.ground],
+    [30, R, null, (p) => p.x >= 666], [30, Lf, null, (p) => p.x <= 640], [1, LJ, ['jump']], [40, LJ, null, (p) => p.ground],
+    [30, R, null, (p) => p.x >= 600], [30, Lf, null, (p) => p.x <= 586], [1, LJ, ['jump']], [40, LJ, null, (p) => p.ground],
+    [200, Lf, null, (p) => p.x <= 436], ...JL, [400, Lf]],
+  '20bonus': () => [wait(3), ...JL, [60, Lf]],
+  '22bonus': () => [wait(3), [80, R, null, (p) => p.x >= 120], S, [80, R, null, (p) => p.x >= 200], S, [300, R, null, (p) => p.x >= 280], ...JR, [60, {}]],
 };

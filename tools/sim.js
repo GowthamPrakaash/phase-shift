@@ -22,7 +22,9 @@ if (require.main === module) {
   let fail = 0;
   for (const [lvl, seq] of Object.entries(sols)) {
     const r = PS.game.run(parseInt(lvl), seq(PS));
-    console.log(`L${parseInt(lvl) + 1} ${PS.LEVELS[parseInt(lvl)].title + (/\D/.test(lvl) ? " (" + lvl + ")" : "")}: ${r.solved ? 'SOLVED' : 'FAILED'}${r.ending ? ' -> ending ' + r.ending : ''}${r.saved ? ' (saved ' + r.saved + ')' : ''}`);
+    // A route named 'Nbonus' must end in a cracked panel; every other route must not.
+    if (r.solved && !r.bonus !== !/bonus/.test(lvl)) { r.solved = false; r.log.push(r.bonus ? 'took a cracked panel' : 'missed the cracked panel'); }
+    console.log(`L${parseInt(lvl) + 1} ${PS.LEVELS[parseInt(lvl)].title + (/\D/.test(lvl) ? " (" + lvl + ")" : "")}: ${r.solved ? 'SOLVED' : 'FAILED'}${r.ending ? ' -> ending ' + r.ending : ''}${r.bonus ? " -> bonus " + r.bonus : ""}${r.saved ? ' (saved ' + r.saved + ')' : ''}`);
     if (!r.solved || process.env.V) console.log('   ' + r.log.join(' | '));
     if (!r.solved) fail++;
   }

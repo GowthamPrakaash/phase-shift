@@ -36,6 +36,7 @@ PS.font = (() => {
     '←': '.....|..#..|.#...|#####|.#...|..#..|.....', '↑': '..#..|.###.|#.#.#|..#..|..#..|..#..|..#..',
     '↓': '..#..|..#..|..#..|..#..|#.#.#|.###.|..#..', '✓': '.....|....#|...#.|#.#..|.#...|.....|.....',
     '●': '.....|.###.|#####|#####|#####|.###.|.....', '·': '.....|.....|.....|..#..|.....|.....|.....',
+    '★': '..#..|..#..|#####|.###.|.###.|##.##|#...#', '✉': '.....|#####|##.##|#.#.#|#...#|#####|.....',
   };
   // 3x5 glyphs for small markers.
   const SMALL = {
@@ -49,6 +50,9 @@ PS.font = (() => {
     2: '##.|..#|.#.|#..|###', 3: '##.|..#|.#.|..#|##.', 4: '#.#|#.#|###|..#|..#', 5: '###|#..|##.|..#|##.',
     6: '.##|#..|###|#.#|###', 7: '###|..#|.#.|.#.|.#.', 8: '###|#.#|###|#.#|###', 9: '###|#.#|###|..#|##.',
     '-': '...|...|###|...|...', '.': '...|...|...|...|.#.', ':': '...|.#.|...|.#.|...', '/': '..#|..#|.#.|#..|#..',
+    '·': '...|...|.#.|...|...', '●': '...|.#.|###|.#.|...', '✓': '...|..#|#.#|.#.|...',
+    '←': '.#.|#..|###|#..|.#.', '→': '.#.|..#|###|..#|.#.', '↑': '.#.|###|.#.|.#.|.#.', '↓': '.#.|.#.|.#.|###|.#.',
+    '▸': '#..|##.|###|##.|#..', '(': '.#.|#..|#..|#..|.#.', ')': '.#.|..#|..#|..#|.#.', '+': '...|.#.|###|.#.|...',
     '!': '.#.|.#.|.#.|...|.#.', '?': '##.|..#|.#.|...|.#.', "'": '.#.|.#.|...|...|...', ' ': '...|...|...|...|...',
   };
   const parse = (set) => {
@@ -59,9 +63,12 @@ PS.font = (() => {
   const B = parse(BIG), S = parse(SMALL);
 
   // Draw str at (x, y). opts: { color, scale, small, shadow (colour or false), align }.
-  function draw(ctx, str, x, y, { color = '#f2efe4', scale = 1, small = false, shadow = '#0b0a12', align = 'left' } = {}) {
+  // With large text on (Settings), the tiny font on screen is swapped for the normal one.
+  // Markers inside the room pass `fixed` and keep their size, so they never overlap.
+  function draw(ctx, str, x, y, { color = '#f2efe4', scale = 1, small = false, fixed = false, shadow = '#0b0a12', align = 'left' } = {}) {
     str = String(str).toUpperCase();
-    const w = width(str, { scale, small });
+    if (api.large && !fixed) small = false;
+    const w = width(str, { scale, small, fixed: true });
     if (align === 'center') x -= Math.floor(w / 2);
     else if (align === 'right') x -= w;
     x = Math.round(x); y = Math.round(y);
@@ -81,7 +88,8 @@ PS.font = (() => {
     }
   }
 
-  function width(str, { scale = 1, small = false } = {}) {
+  function width(str, { scale = 1, small = false, fixed = false } = {}) {
+    if (api.large && !fixed) small = false;
     return str.length ? (str.length * (small ? 4 : 6) - 1) * scale : 0;
   }
 
@@ -99,5 +107,6 @@ PS.font = (() => {
     return out;
   }
 
-  return { draw, width, wrap, LINE: 10 };
+  const api = { draw, width, wrap, LINE: 10, large: false };
+  return api;
 })();

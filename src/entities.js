@@ -86,7 +86,7 @@ PS.Player = class Player {
     this.vx = 0; this.vy = 0; this.layer = layer;
     this.facing = 1; this.ground = false; this.coyote = 0; this.jumpBuf = 0;
     this.held = null; this.dead = false; this.shiftCd = 0; this.blockedFlash = 0;
-    this.anim = 0; this.inFluid = false; this.dropThrough = false; this.floating = false;
+    this.anim = 0; this.landT = 0; this.pushing = false; this.inFluid = false; this.dropThrough = false; this.floating = false;
     this.air = PS.PHYS.airMax;
     this.amberT = 0; // blue pull meter: fills on the amber side (rooms with an amberLimit)
   }
@@ -145,7 +145,7 @@ PS.Player = class Player {
     const reach = { x: this.x - 7, y: this.y - 2, w: this.w + 14, h: this.h + 4 };
     let best = null, bd = 1e9;
     for (const c of world.crates) {
-      if (c.layer !== this.layer || !PS.overlap(c, reach)) continue;
+      if (c.held || c.layer !== this.layer || !PS.overlap(c, reach)) continue;
       // Can't lift a crate with something standing on it.
       const d = Math.abs(c.x + 7 - (this.x + 5)) + Math.abs(c.y + 7 - (this.y + 7)) * 0.5;
       if (d < bd) { bd = d; best = c; }
@@ -245,12 +245,15 @@ PS.Player = class Player {
     const box = { x: b.x, y: b.y, w: b.w, h: b.h, vx: this.vx, vy: this.vy, dropThrough: this.dropThrough && !this.held };
     const solids = world.solidsNear(box, this.layer, []);
     for (const c of world.crates) if (!c.held && c.layer === this.layer) solids.push(c);
-    const wasGround = this.ground;
+    const wasGround = this.ground, fallV = this.vy;
     const res = PS.moveBody(box, solids);
     this.x = box.x + offX; this.y = box.y + offY;
     this.vx = box.vx; this.vy = box.vy;
     this.ground = res.ground;
-    if (res.ground && !wasGround) PS.audio.play('land');
+    if (res.ground && !wasGround) { PS.audio.play('land'); if (fallV > 2.5) this.landT = 6; }
+    // For drawing only: landing squash and leaning into a wall.
+    if (this.landT > 0) this.landT--;
+    this.pushing = this.ground && dir !== 0 && res.wall === dir;
 
     if (this.held) { this.held.x = this.x - 2; this.held.y = this.y - 14; this.held.layer = this.layer; }
 
@@ -298,5 +301,49 @@ PS.Player = class Player {
     PS.audio.play('death');
     PS.burst(this.x + 5, this.y + 7, PS.PAL[this.layer].danger, 30, 3, 40);
     PS.game.onDeath(cause);
+  }
+};
+
+
+// Act 3: ECHO's copy of Ren. It lives on the blue side only and repeats Ren's moves
+// (walk, jump, pick up, throw) `delay` frames later through its own physics, so it can't
+// switch sides and gets stopped by blue walls Ren slipped through on the amber side.
+// It presses blue buttons and carries blue boxes. If it touches Ren on the blue side,
+// Ren is caught. Spikes or a fall break it up; it forms again where it started, `delay`
+// frames later, and from then on repeats what Ren did after it broke.
+PS.Copy = class Copy extends PS.Player {
+  constructor(x, y, delay) {
+    super(x, y, PS.ECHO);
+    this.sx = x; this.sy = y; this.delay = delay;
+    this.from = 0;      // first input (frame number) this body repeats
+    this.reformAt = -1; // frame it forms again after breaking up
+    this.fade = 1;      // drawing: 0 solid, 1 invisible
+  }
+  tryShift() { return false; }
+  pullTick() { return false; }
+  say() {}
+  // Its frame for game frame f: the input Ren gave `delay` frames earlier, or nothing.
+  step(world, f, hist) {
+    if (this.dead) {
+      if (f < this.reformAt) return;
+      this.dead = false; this.x = this.sx; this.y = this.sy; this.vx = this.vy = 0;
+      this.ground = false; this.air = PS.PHYS.airMax;
+      PS.burst(this.x + 5, this.y + 7, PS.C.blueLt, 14, 1.6);
+    }
+    this.f = f;
+    const k = f - this.delay;
+    const input = k >= this.from && hist[k] ? hist[k] : { held: {}, pressed: {} };
+    this.update(world, input);
+    // Fades in while it waits for its first move.
+    this.fade = this.from === 0 ? Math.max(0, 1 - f / this.delay) * 0.7 : Math.max(0, this.fade - 0.05);
+  }
+  die() {
+    if (this.dead) return;
+    this.dead = true;
+    if (this.held) { this.held.held = false; this.held = null; }
+    PS.burst(this.x + 5, this.y + 7, PS.C.blueTop, 24, 2.4, 30);
+    this.from = this.f;
+    this.reformAt = this.f + this.delay;
+    this.fade = 1;
   }
 };

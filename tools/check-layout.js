@@ -19,7 +19,8 @@ PS.LEVELS.forEach((def, lvl) => {
   w.lifts.forEach((l) => things.push({ what: 'lift', x: l.x, y: l.y - 18, w: l.w, h: 21 })); // pad plus its glow
   w.doors.forEach((d) => d.cells.forEach((c) => things.push({ what: 'door', ...c })));
   // Doors are two tiles tall; crystals (exits with a side) are one tile.
-  w.exits.forEach((e) => things.push(e.layer === undefined ? { what: 'exit', x: e.x, y: e.y - T, w: T, h: 2 * T } : { what: 'crystal', x: e.x, y: e.y, w: T, h: T }));
+  w.exits.forEach((e) => things.push(e.core ? { what: 'core', x: e.x, y: e.y - T, w: 2 * T, h: 2 * T }
+    : e.layer === undefined ? { what: 'exit', x: e.x, y: e.y - T, w: T, h: 2 * T } : { what: 'crystal', x: e.x, y: e.y, w: T, h: T }));
   w.terminals.forEach((t) => things.push({ what: t.kind, x: t.x, y: t.y, w: T, h: T }));
   w.emitters.forEach((e) => e.beams.forEach((segs) => segs.forEach((r) => things.push({ what: 'beam', ...r }))));
   things.push({ what: 'spawn', x: w.start.x, y: w.start.y, w: 10, h: 14 });
@@ -43,8 +44,9 @@ PS.LEVELS.forEach((def, lvl) => {
   }
 });
 
-// Every sign/log should be touched on the way through.
+// Every sign/log should be touched on the way through (routes into cracked panels are side trips).
 for (const [key, seq] of Object.entries(sols)) {
+  if (/bonus/.test(key)) continue;
   const lvl = parseInt(key);
   let w;
   PS.game.run(lvl, seq(PS).map(([n, k, p, u]) => [n, k, p, (pl, wd) => { if (wd.def === PS.LEVELS[lvl]) w = wd; return u ? u(pl, wd) : false; }]));

@@ -53,6 +53,7 @@ PS.touch = (() => {
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       PS.audio && PS.audio.unlock();
+      if (e.pointerType === 'touch') PS.controls.use('touch');
       if (enabled && !document.fullscreenElement && document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
       }

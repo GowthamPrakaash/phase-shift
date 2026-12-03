@@ -7,6 +7,7 @@
 //   %  damper (cannot shift here)    |  phase membrane (flips objects)
 //   /  \  mirrors (both layers)      @  player start    E  exit
 //   f  g  blinking blocks (amber side only), solid while their half of the cycle is on
+// Rooms with `copy: { delay }` get ECHO's copy of Ren (legend { t: 'copy' } marks its start).
 // Anything else is looked up in the level's legend (crates, plates, doors, lasers...).
 PS.World = class World {
   constructor(def) {
@@ -26,6 +27,7 @@ PS.World = class World {
     this.signals = {};
     this.saved = 0;        // crew members sent up a lift in this room
     this.rising = [];      // pods being carried away (drawing only)
+    this.copies = [];      // ECHO's copies of Ren (drawn in the blue copy style)
     // Blinking blocks: 'f' and 'g' take turns. flick[0] is f, flick[1] is g.
     this.t = 0;
     this.flick = [this.flickerWant(0, 0), this.flickerWant(1, 0)];
@@ -44,7 +46,7 @@ PS.World = class World {
           switch (L.t) {
             case 'crate': {
               const c = new PS.Crate(px + 1, py + 2, L.pod ? PS.PRIME : L.layer);
-              if (L.pod) { c.pod = true; c.crew = L.crew || 1; }
+              if (L.pod) { c.pod = true; c.crew = L.crew || 1; c.seed = this.crates.length; }
               this.crates.push(c);
               break;
             }
@@ -82,11 +84,19 @@ PS.World = class World {
               ch = 'R';
               break;
             case 'exit':
-              this.exits.push({ x: px, y: py, w: T, h: T, layer: L.layer, ending: L.ending, steal: L.steal });
+              // The third path in The Choice only opens once all of ECHO's notes are found.
+              if (L.whole && PS.save.progress.notes.length < PS.NOTES) break;
+              this.exits.push({ x: px, y: py, w: T, h: T, layer: L.layer, ending: L.ending, steal: L.steal, core: L.core, heart: L.heart, talk: L.talk, bonus: L.bonus, whole: L.whole });
+              break;
+            case 'note': // one of ECHO's lost notes (bonus rooms)
+              this.terminals.push({ x: px, y: py, w: T, h: T, kind: 'note', note: L.id, text: L.text, who: 'LOST', read: false });
+              break;
+            case 'copy': // where ECHO's copy of Ren starts (Act 3)
+              this.copySpawn = { x: px + 3, y: py + 2 };
               break;
             case 'term': // story log terminal
             case 'sign': // wooden instruction sign
-              this.terminals.push({ x: px, y: py, w: T, h: T, kind: L.t === 'sign' ? 'sign' : 'log', text: L.text, touchText: L.touch, who: L.who || (L.t === 'sign' ? 'SIGN' : 'LOG'), read: false });
+              this.terminals.push({ x: px, y: py, w: T, h: T, kind: L.t === 'sign' ? 'sign' : 'log', text: L.text, who: L.who || (L.t === 'sign' ? 'SIGN' : 'LOG'), read: false });
               break;
           }
           if (ch !== 'L' && ch !== 'R') ch = L.under || ' ';
@@ -110,6 +120,16 @@ PS.World = class World {
       term.zone = { x: term.x - 3, y: term.y - 6, w: T + 6, h: T + 6 };
     }
     this.ph = this.h * T;
+    // Act 3 rooms: the copy, at its own mark or else where Ren starts.
+    if (def.copy) {
+      const at = this.copySpawn || this.start;
+      this.copy = new PS.Copy(at.x, at.y, def.copy.delay || 120);
+      this.copies.push(this.copy);
+    } else if (this.copySpawn) {
+      // A copy that only stands and watches (story rooms).
+      const at = this.copySpawn;
+      this.copies.push({ x: at.x, y: at.y, w: 10, h: 14, layer: PS.ECHO, facing: -1, vx: 0, vy: 0, ground: true, anim: 0, fade: 0 });
+    }
   }
 
   tile(tx, ty) {

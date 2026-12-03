@@ -11,6 +11,7 @@ PS.render = (() => {
   // The world can be shown smaller (viewK < 1), pinned to the top of the screen, so a
   // dialogue strip underneath never covers any of the level.
   let viewK = 1, vx = 0, vy = 0, vs = 1;
+  let tNow = 0; // frame count, for animated art
   let worldDrawn = false, camNow = { x: 0, y: 0 }, shiftNow = 0, shiftLayer = 0;
   const lights = [];
   const cache = new Map();     // world -> [amberCanvas, blueCanvas]
@@ -325,7 +326,9 @@ PS.render = (() => {
   function drawFlicker(w, layer, t) {
     const ctx = g(), k = KIND[0];
     for (let i = 0; i < 2; i++) {
-      const on = w.flick[i], left = w.flickerLeft(i), warn = on && left < 40 && (left >> 2) % 2 === 0;
+      // Warning before switching off: a flashing lamp, or a steady dim one with reduced flashing.
+      const calm = PS.save.settings.calm;
+      const on = w.flick[i], left = w.flickerLeft(i), warn = on && left < 40 && (calm || (left >> 2) % 2 === 0);
       for (const c of w.flickCells[i]) {
         const x = c.x, y = c.y;
         if (on && layer === PS.PRIME) {
@@ -362,28 +365,16 @@ PS.render = (() => {
     for (const r of w.rising) {
       if (r.t > 70 || (r.t > 40 && r.t % 2)) continue;
       const y = Math.round(r.y - r.t * r.t * 0.04);
-      drawPod(ctx, Math.round(r.x), y, true);
+      PS.sprites.drawPod(ctx, Math.round(r.x), y, tNow, r.seed || 0);
       ctx.fillStyle = dither(ctx, C.greenLt, 'c25'); ctx.fillRect(Math.round(r.x), y, 14, 14);
     }
   }
 
-  // A sleep pod: rounded capsule with a window and a sleeping face.
-  function drawPod(ctx, x, y, on) {
-    if (!on) {
-      ctx.fillStyle = C.amberLt;
-      for (let i = 2; i < 12; i += 3) { ctx.fillRect(x + i, y, 2, 1); ctx.fillRect(x + i, y + 13, 2, 1); }
-      ctx.fillRect(x, y + 4, 1, 2); ctx.fillRect(x + 13, y + 4, 1, 2); ctx.fillRect(x, y + 8, 1, 2); ctx.fillRect(x + 13, y + 8, 1, 2);
-      return;
-    }
-    ctx.fillStyle = C.ink; ctx.fillRect(x + 2, y, 10, 14); ctx.fillRect(x, y + 2, 14, 10); ctx.fillRect(x + 1, y + 1, 12, 12);
-    ctx.fillStyle = C.steelLt; ctx.fillRect(x + 2, y + 1, 10, 12); ctx.fillRect(x + 1, y + 2, 12, 10);
-    ctx.fillStyle = C.steelTop; ctx.fillRect(x + 2, y + 1, 10, 1);
-    ctx.fillStyle = C.steel; ctx.fillRect(x + 2, y + 12, 10, 1);
-    ctx.fillStyle = C.ink; ctx.fillRect(x + 3, y + 3, 8, 6);
-    ctx.fillStyle = C.blueTop; ctx.fillRect(x + 4, y + 4, 6, 4);
-    ctx.fillStyle = C.cream; ctx.fillRect(x + 5, y + 5, 4, 3);
-    ctx.fillStyle = C.ink; ctx.fillRect(x + 5, y + 6, 1, 1); ctx.fillRect(x + 8, y + 6, 1, 1); // closed eyes
-    ctx.fillStyle = C.amberLt; ctx.fillRect(x + 4, y + 10, 2, 1); ctx.fillStyle = C.greenLt; ctx.fillRect(x + 8, y + 10, 2, 1);
+  // A sleep pod seen from the other side: a dotted outline (the full pod is in sprites.js).
+  function drawPod(ctx, x, y) {
+    ctx.fillStyle = C.amberLt;
+    for (let i = 2; i < 12; i += 3) { ctx.fillRect(x + i, y, 2, 1); ctx.fillRect(x + i, y + 13, 2, 1); }
+    ctx.fillRect(x, y + 4, 1, 2); ctx.fillRect(x + 13, y + 4, 1, 2); ctx.fillRect(x, y + 8, 1, 2); ctx.fillRect(x + 13, y + 8, 1, 2);
   }
 
   function drawDoor(d, layer) {
@@ -419,7 +410,7 @@ PS.render = (() => {
   function drawCrate(c, layer) {
     const ctx = g(), k = KIND[c.layer];
     const x = Math.round(c.x), y = Math.round(c.y);
-    if (c.pod) return drawPod(ctx, x, y, c.layer === layer);
+    if (c.pod) return c.layer === layer ? PS.sprites.drawPod(ctx, x, y, tNow, c.seed || 0) : drawPod(ctx, x, y);
     if (c.layer !== layer) {
       ctx.fillStyle = k.lt;
       for (let i = 0; i < 14; i += 3) { ctx.fillRect(x + i, y, 2, 1); ctx.fillRect(x + i, y + 13, 2, 1); ctx.fillRect(x, y + i, 1, 2); ctx.fillRect(x + 13, y + i, 1, 2); }
@@ -495,6 +486,10 @@ PS.render = (() => {
 
   function drawExit(ex, t, layer) {
     const ctx = g(), x = ex.x, y = ex.y;
+    if (ex.core) return drawCore(ex, t);
+    if (ex.heart) return drawHeart(ex, t);
+    if (ex.bonus) return drawCracked(ex, t);
+    if (ex.whole) return drawWhole(ex, t);
     if (ex.layer !== undefined) {
       // Crystal anchor: only answers on its own side.
       if (ex.missing) {
@@ -528,9 +523,84 @@ PS.render = (() => {
     light(x + 8, y, 36, '120,255,150', 0.55);
   }
 
+  // The backup core: a squat steel machine, two tiles wide, with the amber crystal glowing in
+  // its window. Once the copy seals it, blue bars lock across the window and the glow dies.
+  function drawCore(ex, t) {
+    const ctx = g(), x = ex.x, y = ex.y - T;
+    ctx.fillStyle = C.ink; ctx.fillRect(x, y, 2 * T, 2 * T);
+    ctx.fillStyle = C.steel; ctx.fillRect(x + 1, y + 1, 2 * T - 2, 2 * T - 1);
+    ctx.fillStyle = C.steelLt; ctx.fillRect(x + 1, y + 1, 2 * T - 2, 1); ctx.fillRect(x + 1, y + 1, 1, 2 * T - 2);
+    ctx.fillStyle = C.steelDk; ctx.fillRect(x + 2 * T - 2, y + 2, 1, 2 * T - 2);
+    for (const bx of [x + 3, x + 2 * T - 6]) { ctx.fillStyle = C.ink3; ctx.fillRect(bx, y + 4, 3, 3); }
+    ctx.fillStyle = C.ink; ctx.fillRect(x + 8, y + 8, 16, 16);
+    if (!ex.sealed) {
+      const rows = ['....oo....', '...otto...', '..otllto..', '.otllllbo.', 'otlllllbbo', 'olllllbbbo', '.olllbbbo.', '..ollbbo..', '...obbo...', '....oo....'];
+      const bob = Math.round(Math.sin(t * 0.08));
+      sprite(ctx, rows, x + 11, y + 11 + bob, { o: C.ink, t: C.amberTop, l: C.amberLt, b: C.amber });
+      light(x + T, y + T, 44, '255,170,80', 0.7);
+    } else {
+      ctx.fillStyle = C.blueDk; ctx.fillRect(x + 9, y + 9, 14, 14);
+      ctx.fillStyle = C.blueLt; for (let i = 0; i < 4; i++) ctx.fillRect(x + 10 + i * 4, y + 8, 2, 16);
+      ctx.fillStyle = C.blueTop; ctx.fillRect(x + 8, y + 15, 16, 2);
+      light(x + T, y + T, 30, '100,200,255', 0.4);
+    }
+    ctx.fillStyle = ex.sealed ? C.blueLt : (t % 60 < 40 ? C.amberTop : C.amber); ctx.fillRect(x + 6, y + 2 * T - 5, 2, 2);
+    ctx.fillStyle = C.greenLt; ctx.fillRect(x + 2 * T - 8, y + 2 * T - 5, 2, 2);
+  }
+
+  // A hidden way into a bonus room: it looks like a wall panel, but it's cracked, and now
+  // and then a thin blue light runs along the cracks. Ren can walk straight into it.
+  function drawCracked(ex, t) {
+    const ctx = g(), x = ex.x, y = ex.y;
+    ctx.fillStyle = C.ink; ctx.fillRect(x, y, T, T);
+    ctx.fillStyle = C.steel; ctx.fillRect(x + 1, y + 1, T - 2, T - 2);
+    ctx.fillStyle = C.steelLt; ctx.fillRect(x + 1, y + 1, T - 2, 1);
+    ctx.fillStyle = C.steelDk; ctx.fillRect(x + 1, y + T - 2, T - 2, 1);
+    const crack = [[4, 3], [5, 4], [5, 5], [6, 6], [7, 6], [8, 7], [8, 8], [7, 9], [7, 10], [9, 8], [10, 9], [11, 9], [6, 11], [5, 12]];
+    const glint = t % 240 < 30, k = (t % 240) / 2;
+    crack.forEach(([cx, cy], i) => {
+      ctx.fillStyle = glint && Math.abs(i - k) < 3 ? C.blueTop : C.ink3;
+      ctx.fillRect(x + cx, y + cy, 1, 1);
+    });
+    if (glint) light(x + 8, y + 8, 14, '100,200,255', 0.35);
+  }
+
+  // The third path in The Choice: ECHO, in the copy, waiting to be handed its notes.
+  function drawWhole(ex, t) {
+    const ctx = g(), cx = ex.x + 8, cy = ex.y + 6;
+    for (let i = 0; i < 8; i++) {
+      const a = t * 0.03 + i * Math.PI / 4, r = 12 + Math.sin(t * 0.05 + i) * 2;
+      ctx.fillStyle = i % 2 ? C.amberTop : C.blueTop;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.8), 1, 1);
+    }
+    light(cx, cy, 30, '200,220,255', 0.5);
+  }
+
+  // ECHO's heart: a small blue heart-shaped crystal on a stand, beating slowly.
+  function drawHeart(ex, t) {
+    const ctx = g(), x = ex.x, y = ex.y;
+    const beat = t % 70 < 6 || (t % 70 > 12 && t % 70 < 18);
+    const rows = ['.oo...oo.', 'otlo.otlo', 'otllollbo', 'olllllbbo', '.olllbbo.', '..olbbo..', '...obo...', '....o....'];
+    ctx.fillStyle = C.ink; ctx.fillRect(x + 4, y + 12, 8, 4);
+    ctx.fillStyle = C.steel; ctx.fillRect(x + 5, y + 12, 6, 3);
+    sprite(ctx, rows, x + 3, y + 2 - (beat ? 1 : 0), { o: C.ink, t: C.blueTop, l: beat ? C.blueTop : C.blueLt, b: C.blue });
+    light(x + 8, y + 6, beat ? 40 : 32, '100,200,255', beat ? 0.8 : 0.55);
+  }
+
   function drawTerminal(term, t, near) {
     const ctx = g(), x = term.x, y = term.y;
     const bounce = Math.round(Math.sin(t * 0.15));
+    if (term.kind === 'note') {
+      // One of ECHO's lost notes: a small blue page floating in the air, sealed until read.
+      const fy = y + 2 + Math.round(Math.sin(t * 0.07) * 2);
+      ctx.fillStyle = C.ink; ctx.fillRect(x + 3, fy, 10, 9);
+      ctx.fillStyle = term.read ? C.blue : C.blueTop; ctx.fillRect(x + 4, fy + 1, 8, 7);
+      ctx.fillStyle = term.read ? C.blueDk : C.blue;
+      ctx.fillRect(x + 5, fy + 3, 6, 1); ctx.fillRect(x + 5, fy + 5, 4, 1);
+      light(x + 8, fy + 4, 18, '100,200,255', term.read ? 0.2 : 0.5);
+      if (!term.read && t % 30 < 15) { ctx.fillStyle = C.white; ctx.fillRect(x + 12 + (t % 3), fy - 2, 1, 1); }
+      return;
+    }
     if (term.kind === 'sign') {
       // Wooden instruction sign on a post.
       ctx.fillStyle = C.ink; ctx.fillRect(x + 6, y + 9, 4, 7); ctx.fillRect(x, y + 1, 16, 10);
@@ -538,7 +608,7 @@ PS.render = (() => {
       ctx.fillStyle = near ? C.woodLt : C.wood; ctx.fillRect(x + 1, y + 2, 14, 8);
       ctx.fillStyle = C.woodLt; ctx.fillRect(x + 1, y + 2, 14, 1);
       ctx.fillStyle = C.woodDk; ctx.fillRect(x + 3, y + 4, 9, 1); ctx.fillRect(x + 3, y + 6, 7, 1); ctx.fillRect(x + 1, y + 9, 14, 1);
-      if (!term.read) PS.font.draw(ctx, '!', x + 6, y - 7 + bounce, { small: true, color: C.amberTop, shadow: C.ink });
+      if (!term.read) PS.font.draw(ctx, '!', x + 6, y - 7 + bounce, { small: true, fixed: true, color: C.amberTop, shadow: C.ink });
       return;
     }
     // Story log: a little terminal with a green screen.
@@ -549,7 +619,7 @@ PS.render = (() => {
     ctx.fillRect(x + 5, y + 6, 5, 1); ctx.fillRect(x + 5, y + 8, 3, 1);
     if (t % 40 < 20) ctx.fillRect(x + 9, y + 8, 1, 1);
     light(x + 8, y + 8, 14, '120,255,150', near ? 0.5 : 0.25);
-    if (!term.read) PS.font.draw(ctx, '!', x + 6, y - 5 + bounce, { small: true, color: C.greenLt, shadow: C.ink });
+    if (!term.read) PS.font.draw(ctx, '!', x + 6, y - 5 + bounce, { small: true, fixed: true, color: C.greenLt, shadow: C.ink });
   }
 
   // ---------- markers ----------
@@ -557,7 +627,7 @@ PS.render = (() => {
   // label = { x, y (target tile), text, from: 'u'|'d'|'l'|'r' (where the sign sits), layer? }
   PS.labelBox = function (lb) {
     // Markers can read differently on each side (text2 = blue side); size fits the longer one.
-    const w = Math.max(PS.font.width(lb.text, { small: true }), lb.text2 ? PS.font.width(lb.text2, { small: true }) : 0) + 6, h = 9, gap = 5;
+    const w = Math.max(PS.font.width(lb.text, { small: true, fixed: true }), lb.text2 ? PS.font.width(lb.text2, { small: true, fixed: true }) : 0) + 6, h = 9, gap = 5;
     const cx = lb.x * T + T / 2, cy = lb.y * T + T / 2, from = lb.from || 'u';
     if (from === 'u') return { x: Math.round(cx - w / 2), y: cy - T / 2 - gap - h, w, h };
     if (from === 'd') return { x: Math.round(cx - w / 2), y: cy + T / 2 + gap, w, h };
@@ -578,7 +648,7 @@ PS.render = (() => {
     ctx.fillRect(box.x, box.y, box.w, 1); ctx.fillRect(box.x, box.y + box.h - 1, box.w, 1);
     ctx.fillRect(box.x, box.y, 1, box.h); ctx.fillRect(box.x + box.w - 1, box.y, 1, box.h);
     const str = player && player.layer === PS.ECHO && lb.text2 ? lb.text2 : lb.text;
-    PS.font.draw(ctx, str, box.x + box.w / 2, box.y + 2, { small: true, color: col, shadow: false, align: 'center' });
+    PS.font.draw(ctx, str, box.x + box.w / 2, box.y + 2, { small: true, fixed: true, color: col, shadow: false, align: 'center' });
     const from = lb.from || 'u', bx = box.x, by = box.y;
     ctx.fillStyle = col;
     for (let i = 0; i < 3; i++) {
@@ -597,40 +667,18 @@ PS.render = (() => {
   }
 
   // ---------- Ren ----------
-  // Placeholder sprite (10x14). A proper character sheet replaces this later;
-  // the hitbox it sits in is fixed.
-  const REN_TOP = [
-    '...oooo...',
-    '..ohhhho..',
-    '.ohhvvvvo.',
-    '.ohvvvvgo.',
-    '.ohhhhhho.',
-    '..oooooo..',
-    '.obwwwwwo.',
-    'obbwwccwo.',
-    'obbwwccwo.',
-    '.obwwwwso.',
-  ];
-  const REN_LEGS = {
-    stand: ['..osssso..', '..os..so..', '..os..so..', '.ooo..ooo.'],
-    walk1: ['..osssso..', '.os...so..', 'os....so..', 'oo....ooo.'],
-    walk2: ['..osssso..', '..os.os...', '..oosso...', '...oooo...'],
-    walk3: ['..osssso..', '..os...so.', '..os....so', '.ooo....oo'],
-    jump: ['..osssso..', '.oso.oso..', '.oo..oo...', '..........'],
-  };
-
+  // Ren's art lives in sprites.js. On death Ren breaks up into pixels for a moment.
   function drawPlayer(p, t) {
-    if (p.dead) return;
     const ctx = g(), k = KIND[p.layer];
     const x = Math.round(p.x), y = Math.round(p.y);
-    const walking = p.ground && Math.abs(p.vx) > 0.2;
-    const legs = !p.ground ? REN_LEGS.jump : walking ? [REN_LEGS.walk1, REN_LEGS.walk2, REN_LEGS.walk3, REN_LEGS.walk2][Math.floor(p.anim) % 4] : REN_LEGS.stand;
+    if (p.dead) {
+      p.deadFx = (p.deadFx || 0) + 1;
+      if (p.deadFx < 14) PS.sprites.drawRen(ctx, p, t, { flash: true, dissolve: p.deadFx / 14 });
+      return;
+    }
     const blocked = p.blockedFlash > 34 && t % 4 < 2;
     const core = blocked ? C.red : t % 40 < 20 ? k.lt : k.top;
-    sprite(ctx, REN_TOP.concat(legs), x, y, {
-      o: C.ink, h: C.white, v: k.lt, g: C.white, w: p.layer === PS.PRIME ? C.cream : C.blueTop,
-      s: C.steelLt, c: core, b: C.steel,
-    }, p.facing < 0);
+    PS.sprites.drawRen(ctx, p, t, { core, flash: p.shiftCd > 3 });
     light(x + 5, y + 8, 22, p.layer === PS.PRIME ? '255,170,80' : '100,200,255', 0.35);
 
     // Air meter, only while it isn't full.
@@ -655,11 +703,11 @@ PS.render = (() => {
     };
     const msg = MSG[p.blockedReason] || MSG.blocked;
     const edge = p.blockedReason === 'pulled' ? C.blueLt : p.blockedReason === 'missing' ? C.amberLt : C.red;
-    const w = PS.font.width(msg, { small: true }) + 6, h = 9;
+    const w = PS.font.width(msg, { small: true, fixed: true }) + 6, h = 9;
     const bx = PS.clamp(x + 5 - (w >> 1), camX + 2, camX + W - w - 2), by = y - (p.held ? 30 : 15);
     ctx.fillStyle = C.ink; ctx.fillRect(bx, by, w, h);
     ctx.fillStyle = edge; ctx.fillRect(bx, by, w, 1); ctx.fillRect(bx, by + h - 1, w, 1); ctx.fillRect(bx, by, 1, h); ctx.fillRect(bx + w - 1, by, 1, h);
-    PS.font.draw(ctx, msg, bx + 3, by + 2, { small: true, color: C.white, shadow: false });
+    PS.font.draw(ctx, msg, bx + 3, by + 2, { small: true, fixed: true, color: C.white, shadow: false });
   }
 
   function drawFx() {
@@ -721,7 +769,7 @@ PS.render = (() => {
   }
 
   function world(w, player, cam, t, shiftFx) {
-    worldDrawn = true;
+    worldDrawn = true; tNow = t;
     camNow = { x: cam.x, y: cam.y };
     shiftNow = shiftFx; shiftLayer = player.layer;
     const layer = player.layer;
@@ -745,6 +793,13 @@ PS.render = (() => {
     for (const term of w.terminals) drawTerminal(term, t, PS.overlap(term.zone, player));
     for (const c of w.crates) if (!c.held) drawCrate(c, layer);
     drawPlayer(player, t);
+    // The copy only exists on the blue side: from the amber side it shows as a faint ghost.
+    for (const c of w.copies) {
+      if (c.dead) continue;
+      const ghost = c === w.copy && layer === PS.PRIME ? 0.55 : 0;
+      PS.sprites.drawRen(g(), c, t, { kind: 'copy', glitch: true, dissolve: Math.max(c.fade || 0, ghost) });
+      if (c.held) drawCrate(c.held, layer);
+    }
     if (player.held) drawCrate(player.held, layer);
     drawRising(w);
     drawFx();
@@ -753,7 +808,7 @@ PS.render = (() => {
 
     // Switching sides: a dithered wipe in the new side's colour sweeps down the screen.
     wctx.setTransform(1, 0, 0, 1, 1, 1);
-    if (shiftFx > 0) {
+    if (shiftFx > 0 && !PS.save.settings.calm) {
       const k = KIND[layer], sy = Math.round((1 - shiftFx / 12) * H);
       wctx.fillStyle = dither(wctx, k.lt, 'c25'); wctx.fillRect(0, 0, W, sy);
       wctx.fillStyle = dither(wctx, k.top, 'c50'); wctx.fillRect(0, sy - 6, W, 6);
@@ -772,14 +827,14 @@ PS.render = (() => {
       vx = Math.round(ox + (W * S - W * vs) / 2); vy = oy;
       dctx.drawImage(worldC, 1 + fx, 1 + fy, W, H, vx, vy, W * vs, H * vs);
       drawLights();
-      if (shiftNow > 0) {
+      if (shiftNow > 0 && !PS.save.settings.calm) {
         dctx.fillStyle = shiftLayer === PS.PRIME ? `rgba(255,170,80,${0.12 * shiftNow / 12})` : `rgba(100,200,255,${0.12 * shiftNow / 12})`;
         dctx.fillRect(vx, vy, W * vs, H * vs);
       }
       vignette();
     }
     dctx.drawImage(uiC, 0, 0, W, H, ox, oy, W * S, H * S);
-    scanlines();
+    if (PS.save.settings.scanlines) scanlines();
     PS.touch.draw(dctx, shiftLayer);
     if (PS.touch.portrait()) PS.touch.drawPortrait(dctx, display.width, display.height);
   }
@@ -822,7 +877,10 @@ PS.render = (() => {
         const d = Math.hypot(xx - 15.5, yy - 17);
         if (d < 14) px(xx, yy, 1, 1, d > 12.5 ? C.ink : C.white);
       }
-      px(7, 11, 18, 10, C.ink); px(8, 12, 16, 8, C.blueLt); px(9, 13, 4, 2, C.white); px(8, 18, 16, 2, C.blue);
+      // Dark visor with two glowing eyes (they blink), and the amber scarf below.
+      px(7, 11, 18, 10, C.ink); px(8, 12, 16, 8, C.ink3); px(9, 13, 3, 1, C.steelDk);
+      if (t % 220 >= 6) { px(14, 15, 2, 3, C.amberTop); px(19, 15, 2, 3, C.amberTop); }
+      px(4, 28, 24, 3, C.amberLt); px(4, 30, 24, 1, C.amber); px(22, 28, 3, 4, C.amber);
     } else if (who === 'SIGN') {
       px(4, 6, 24, 14, C.wood); px(4, 6, 24, 2, C.woodLt); px(7, 10, 16, 1, C.woodDk); px(7, 14, 12, 1, C.woodDk); px(14, 20, 4, 10, C.woodDk);
     } else if (who === 'CORE') {
