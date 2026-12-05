@@ -60,6 +60,7 @@ Doors opened by buttons or targets are neutral steel: they exist on both sides.
 | `tools/check-layout.js` | Lint: markers never cover anything; signs and logs stand on ground and are passed on the route |
 | `tools/make-art.js` | Draws the icons and link-preview image from the game's own font and sprite |
 | `tools/serve.py` | Local dev server with caching off |
+| `tools/stamp-url.js`, `vercel.json` | Deploy step: writes the site's full address into the link-preview tags |
 
 ## Verify every room is solvable
 Plays all 26 story rooms, the 8 hidden rooms, all three endings and the route into every
@@ -78,3 +79,12 @@ node tools/check-layout.js
 ```bash
 node tools/make-art.js
 ```
+
+## Deploying
+Vercel deploys `main`. Its only build step (`vercel.json`) is `node tools/stamp-url.js`, which
+writes the site's main address into the link-preview tags in `index.html` (`og:image`,
+`twitter:image`, `og:url`), because preview bots need a full address and don't run scripts. The
+address comes from Vercel (`VERCEL_PROJECT_PRODUCTION_URL`) on every deploy, so nothing is
+hardcoded: after changing the domain, redeploy. Every domain shows the same preview, loaded from
+the main one. To host elsewhere, run it with `SITE_URL=https://your.site node tools/stamp-url.js`
+before uploading. Locally it isn't needed.

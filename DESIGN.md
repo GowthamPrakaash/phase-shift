@@ -211,6 +211,8 @@ The first three rooms teach one idea each, with a sign right before it.
   saved copy offline.
 - **Icons and link preview:** `node tools/make-art.js` draws `icons/*.png` and `share.png` with
   the game's own font and Ren sprite, so they always match the game.
+  On deploy, `tools/stamp-url.js` writes the site's main address (from Vercel) into the preview
+  tags, since preview bots need a full address; nothing is hardcoded.
 - **Save format v2** (`src/save.js`): `{v, reached, finished, crew, notes, bonusFound, best,
   endings}` in one key and settings in another, so resetting progress keeps settings. Older
   saves are migrated.
