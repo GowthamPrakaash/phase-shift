@@ -1,0 +1,16 @@
+{
+  "name": "Phase Shift",
+  "short_name": "Phase Shift",
+  "description": "A retro puzzle-platformer about a space station that exists twice. Switch sides to walk through walls, ride water and turn lasers into bridges.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#0e0b16",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

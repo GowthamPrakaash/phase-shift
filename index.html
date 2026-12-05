@@ -7,6 +7,21 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Phase Shift</title>
+<meta name="description" content="A retro puzzle-platformer about a space station that exists twice. Switch sides to walk through walls, ride water and turn lasers into bridges. Free in your browser.">
+<meta name="theme-color" content="#0e0b16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Phase Shift">
+<meta property="og:description" content="One station. Two sides. One choice. A retro puzzle-platformer, free in your browser.">
+<meta property="og:image" content="share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Phase Shift">
+<meta name="twitter:description" content="One station. Two sides. One choice. A retro puzzle-platformer, free in your browser.">
+<meta name="twitter:image" content="share.png">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
   canvas { display: block; position: fixed; inset: 0; }
@@ -34,5 +49,9 @@
 <script src="src/touch.js"></script>
 <script src="src/render.js"></script>
 <script src="src/game.js"></script>
+<script>
+  // Offline play (see sw.js). Only over http(s); opening index.html as a file skips it.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
 </body>
 </html>

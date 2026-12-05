@@ -329,7 +329,7 @@ PS.game = (() => {
     const s = fade ? fade.from : state;
     if (s === 'steal' || s === 'seal') return [null, 1];
     if (s === 'intro' && intro && intro.music) return [intro.music, 1];
-    if (s === 'ending') return ['ending', ending === 'echo' ? 1 : 0];
+    if (s === 'ending' || s === 'credits') return ['ending', ending === 'echo' ? 1 : 0];
     const menu = s === 'title' || (s === 'rooms' && roomsReturn === 'title') || (s === 'settings' && settingsFrom === 'title');
     if (menu || !world) return ['title', Math.floor(t / 180) % 2];
     return [['act1', 'act2', 'act3'][PS.LEVELS[levelIndex].act] || 'act1', player.layer];
@@ -350,6 +350,7 @@ PS.game = (() => {
     items.push({ label: 'NEW GAME', act: () => startRoom(0) });
     items.push({ label: 'ROOMS', act: () => openRooms('title') });
     items.push({ label: 'SETTINGS', act: () => openSettings('title') });
+    items.push({ label: 'CREDITS', act: () => openCredits() });
     return items;
   }
 
@@ -474,9 +475,10 @@ PS.game = (() => {
     }
     if (state === 'ending') {
       endT++;
-      if (endT > 120 && input.pressed.confirm) { state = 'title'; menu.sel = 0; }
+      if (endT > 120 && input.pressed.confirm) fadeTo(() => openCredits());
       return;
     }
+    if (state === 'credits') return stepCredits(input);
     // play
     if (input.pressed.pause) { pauseFrom = 'play'; state = 'paused'; menu.sel = 0; return; }
     stepWorld(input);
@@ -661,18 +663,70 @@ PS.game = (() => {
     titleBackdrop(L);
     dim('c25');
     const bob = Math.round(Math.sin(t * 0.05) * 2);
-    text('PHASE', PS.W / 2 - 4, 46 + bob, { align: 'center', scale: 5, color: C.amberLt, shadow: C.amberDk });
-    text('SHIFT', PS.W / 2 + 4, 90 - bob, { align: 'center', scale: 5, color: C.blueLt, shadow: C.blueDk });
-    text('ONE STATION. TWO SIDES. ONE CHOICE.', PS.W / 2, 136, { align: 'center', color: C.cream });
+    text('PHASE', PS.W / 2 - 4, 38 + bob, { align: 'center', scale: 5, color: C.amberLt, shadow: C.amberDk });
+    text('SHIFT', PS.W / 2 + 4, 82 - bob, { align: 'center', scale: 5, color: C.blueLt, shadow: C.blueDk });
+    text('ONE STATION. TWO SIDES. ONE CHOICE.', PS.W / 2, 126, { align: 'center', color: C.cream });
     const items = titleItems();
-    box(PS.W / 2 - 92, 152, 184, items.length * 14 + 12, C.steelLt, C.steelDk);
-    drawMenu(items, PS.W / 2 - 78, 160, { width: 156 });
+    box(PS.W / 2 - 92, 140, 184, items.length * 14 + 12, C.steelLt, C.steelDk);
+    drawMenu(items, PS.W / 2 - 78, 148, { width: 156 });
+    text(`V${PS.VERSION}`, PS.W - 6, PS.H - 10, { align: 'right', small: true, color: C.steel });
     if (touch()) text('TAP TO CHOOSE', PS.W / 2, 240, { align: 'center', color: C.steelLt });
     else if (PS.controls.device === 'pad') text('D-PAD: CHOOSE   A: OK   B: BACK', PS.W / 2, 240, { align: 'center', color: C.steelLt });
     else {
       text('ARROWS/WASD: MOVE   SPACE: JUMP   SHIFT: SWITCH SIDES', PS.W / 2, 234, { align: 'center', color: C.steelLt });
       text('E: PICK UP / PUT DOWN   F: THROW   ESC: PAUSE   M: SOUND', PS.W / 2, 246, { align: 'center', color: C.steelLt });
     }
+  }
+
+  // ---------- credits ----------
+  // Rolls up after an ending (and from the title menu), then stops on a summary of the
+  // player's station. Confirm skips to the end, then back to the title.
+  let credits = null;
+  function openCredits() { credits = { t: 0, lines: creditLines() }; state = 'credits'; }
+  function creditLines() {
+    const p = PS.save.progress, gap = [''];
+    const head = (str) => [str, C.amberTop], name = (str) => [str, C.white], soft = (str) => [str, C.steelLt];
+    const lines = [
+      ['PHASE SHIFT', C.amberLt, 2], soft(`VERSION ${PS.VERSION}`), gap, gap,
+      head('A GAME BY'), name('GOWTHAM PRAKAASH'), gap,
+      head('DESIGN, CODE, PIXEL ART AND MUSIC'), soft('Plain JavaScript and a canvas. No engine.'), soft('The music is played live by your browser.'), gap,
+      head('BUILT WITH'), name('CLAUDE CODE'), gap, gap,
+      head('CAST'), name('REN'), soft('the one who can switch'), name('VESTA'), soft('the amber side'),
+      name('ECHO'), soft('the blue side'), name('THE COPY'), soft('a second Ren'), name('THE SEVEN SLEEPERS'), soft('Asha and the crew of the station'), gap, gap,
+      head('YOUR STATION'),
+      name(`SLEEPERS SAVED   ${PS.save.crewSaved()}/${crewTotal()}`),
+      name(`HIDDEN ROOMS     ${p.bonusFound.length}/${PS.NOTES}`),
+      name(`ECHO'S NOTES     ${p.notes.length}/${PS.NOTES}`),
+      name(`ENDINGS SEEN     ${p.endings.length}/3`), gap, gap,
+      ['THANK YOU FOR PLAYING', C.blueLt, 2],
+    ];
+    if (p.bonusFound.length < PS.NOTES) lines.push(gap, soft('Some of the station walls are cracked.'));
+    return lines;
+  }
+  const creditY = (i, lines) => lines.slice(0, i).reduce((y, l) => y + (l[2] === 2 ? 22 : l[0] ? 12 : 8), 0);
+  // The roll starts with the title near the bottom and stops with YOUR STATION near the top.
+  const CREDIT_START = 70, CREDIT_SPEED = 0.6;
+  const creditEnd = () => creditY(credits.lines.findIndex((l) => l[0] === 'YOUR STATION'), credits.lines) + PS.H - 46;
+  const creditAt = () => Math.min(creditEnd(), CREDIT_START + credits.t * CREDIT_SPEED);
+  function stepCredits(input) {
+    credits.t++;
+    const end = creditEnd();
+    if (input.pressed.back) return fadeTo(() => { state = 'title'; menu.sel = 0; });
+    if (credits.t > 20 && (input.pressed.confirm || input.pressed.grab)) {
+      if (creditAt() < end) credits.t = (end - CREDIT_START) / CREDIT_SPEED; else fadeTo(() => { state = 'title'; menu.sel = 0; });
+    }
+  }
+  function drawCredits() {
+    hot.push({ x: 0, y: 0, w: PS.W, h: PS.H, confirm: true });
+    titleBackdrop(ending === 'echo' ? 1 : 0);
+    dim();
+    const at = creditAt(), lines = credits.lines;
+    lines.forEach((l, i) => {
+      const y = Math.round(PS.H + creditY(i, lines) - at);
+      if (!l[0] || y < 4 || y > PS.H) return;
+      text(l[0], PS.W / 2, y, { align: 'center', color: l[1], scale: l[2] || 1 });
+    });
+    if (at >= creditEnd() && t % 60 < 40) text(touch() ? 'TAP TO CONTINUE' : `PRESS ${PS.controls.word('CONFIRM')}`, PS.W / 2, PS.H - 16, { align: 'center', color: C.steelLt });
   }
 
   function drawRooms() {
@@ -821,6 +875,7 @@ PS.game = (() => {
     else if (state === 'rooms') drawRooms();
     else if (state === 'settings') drawSettings();
     else if (state === 'ending') drawEnding();
+    else if (state === 'credits') drawCredits();
     else if (state === 'intro') drawIntro();
     else if (state === 'paused' && pauseFrom === 'intro') { drawIntro(); drawPaused(); }
     else {
@@ -899,7 +954,8 @@ PS.game = (() => {
         if (state !== 'play') break;
       }
     },
-    setState(s) { state = s; },
+    setState(s) { state = s; menu.sel = 0; },
+    credits() { openCredits(); },
     // Scripted playthrough: seq = [[frames, heldKeys, pressedOnFirstFrame[]], ...]
     run(lvl, seq) {
       fade = null; fadeIn = 0; card = null;

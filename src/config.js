@@ -1,5 +1,6 @@
 // Global namespace and tuning constants.
 const PS = window.PS = {};
+PS.VERSION = '1.0.0';
 
 PS.W = 480;
 PS.H = 270;
